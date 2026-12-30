@@ -11,7 +11,7 @@ saving work. **The game has not been played from start to end**, so expect place
 - **A PSP-2000, PSP-3000 or PSP Go** with custom firmware (tested: PSP-2000 with ARK-4). A PSP-1000 has too little memory.
 - **A memory stick with 2.5 GB free.**
 - **Your own PS2 disc of Resident Evil 4, USA version (SLUS-21134)**, saved as an `.iso` file. Other versions do not work.
-- **A Mac or a Linux PC** with 12 GB of free disk space. Windows: use WSL (untested).
+- **A Mac or a Linux PC** with 12 GB of free disk space. Windows: use WSL.
 
 ## Install
 
