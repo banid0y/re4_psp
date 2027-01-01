@@ -923,6 +923,13 @@ static void subemSurprised()
 
 // Partner damage callback after the player escapes the grab: the partner drops to a sit (archive
 // 0x43), stays there (0x44) while her r_no_3 is set, then stands up (0x45) and the damage ends.
+// Her own archive comes from the PS2, where these motions sit three slots later (em3c.rel 0x2450 reads slot 0x46,
+// 0x24bc 0x47, 0x2520 0x48; as em10.cpp SUB_OWN_PS2).
+#ifdef RE4_PSP
+#define SUB_OWN_PS2 3
+#else
+#define SUB_OWN_PS2 0
+#endif
 static void subemSit()
 {
     cSubChar* sub = SUB_CHAR();
@@ -931,7 +938,7 @@ static void subemSit()
     switch (sub->r_no_2) {
     case 0:
         sub->atari.on();
-        MotionSetCore(sub, &sub->Motion, EM_ARC(sub, EM3C_MOT_043), 0, 3, 1, 0);
+        MotionSetCore(sub, &sub->Motion, EM_ARC(sub, EM3C_MOT_043 + SUB_OWN_PS2), 0, 3, 1, 0);
         SndCall(8, 4, &sub->pos, sub->id, 0, sub);
         sub->r_no_2++;
     case 1:
@@ -940,7 +947,7 @@ static void subemSit()
         }
         break;
     case 2:
-        MotionSetCore(sub, &sub->Motion, EM_ARC(sub, EM3C_MOT_SUB_EM_SIT), 0, 3, 1, 0);
+        MotionSetCore(sub, &sub->Motion, EM_ARC(sub, EM3C_MOT_SUB_EM_SIT + SUB_OWN_PS2), 0, 3, 1, 0);
         sub->r_no_2++;
     case 3:
         if (MotionMove(sub, 0) && sub->r_no_3 == 0) {
@@ -948,7 +955,7 @@ static void subemSit()
         }
         break;
     case 4:
-        MotionSetCore(sub, &sub->Motion, EM_ARC(sub, EM3C_MOT_045), 0, 3, 1, 0);
+        MotionSetCore(sub, &sub->Motion, EM_ARC(sub, EM3C_MOT_045 + SUB_OWN_PS2), 0, 3, 1, 0);
         sub->r_no_2++;
     case 5:
         if (MotionMove(sub, 0)) {
