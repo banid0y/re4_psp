@@ -154,7 +154,11 @@ void R402Init()
         init.m.rot.y = -1.53f;
         init.m.rot.z = 0.0f;
         init.m.CamNo = 0;
+#ifdef RE4_PSP   // the PS2 room file has two more of Ada's ladder motions before it (st4_0.rel 0x7224 reads slot 0x28)
+        init.m.smdMot = ROOM_ARC_PTR(pG->pRoom, 0x28);
+#else
         init.m.smdMot = ROOM_ARC_PTR(pG->pRoom, 0x26);
+#endif
         init.m.ClearScore = 30000;
         init.m.mesStart = 2;
         init.m.mesA8 = 0xD;
@@ -206,7 +210,11 @@ static void setLadderMotion(int no)
                 mot[0] = ROOM_ARC_PTR(pG->pRoom, 0x1F);
                 mot[1] = ROOM_ARC_PTR(pG->pRoom, 0x20);
                 mot[2] = ROOM_ARC_PTR(pG->pRoom, 0x21);
+#ifdef RE4_PSP   // st4_0.rel 0x73ac: slot 0x26, new in the PS2 room file
+                mot[3] = ROOM_ARC_PTR(pG->pRoom, 0x26);
+#else
                 mot[3] = ROOM_ARC_PTR(pG->pRoom, 0x22);
+#endif
                 mot[4] = ROOM_ARC_PTR(pG->pRoom, 0x23);
                 mot[5] = ROOM_ARC_PTR(pG->pRoom, 0x24);
                 mot[6] = GetEtcAddr(das, "et06000.fcv");
@@ -214,7 +222,11 @@ static void setLadderMotion(int no)
                 mot[8] = GetEtcAddr(das, "et06002.fcv");
                 // struct view: the pG load stays below the mot[8] frame store (the target issues
                 // the das reload for mot[10] first); a plain pG read is hoisted above it
+#ifdef RE4_PSP   // st4_0.rel 0x741c: slot 0x27, new in the PS2 room file
+                mot[9] = ROOM_ARC_PTR(pG->pRoom, 0x27);
+#else
                 mot[9] = ROOM_ARC_PTR(pG->pRoom, 0x25);
+#endif
                 mot[10] = GetEtcAddr(das, "et06003.fcv");
                 mot[11] = GetEtcAddr(das, "et060000.seq");
                 mot[12] = GetEtcAddr(das, "et060010.seq");
