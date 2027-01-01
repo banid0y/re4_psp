@@ -1161,13 +1161,13 @@ def das_file(name):
     return out + body
 
 
-SS_ENG = ("chap", "id", "omk_", "ss_cap", "ss_cmmn", "ss_file", "ss_item", "ss_map", "ss_pzzl", "ss_shop", "ss_term")
+SS_ENG = ("chap", "id", "omk_", "ss_cap", "ss_cmmn", "ss_file", "ss_item", "ss_map", "ss_pzzl", "ss_shop", "ss_term", "ada_")
 SS_CMN = ("save_", "ss_oc", "ss_tel", "ss_wep")
 
 
 # Menu files that keep their 256-colour pictures: 16 colours drew them grainy (error 8 to 14 of 255; the title lost its colours).
 # Full-screen pages have the memory of a room to spare; the menus opened in a room take 14 to 190 KB more
-T8_MENUS = tuple("ss/eng/" + n for n in ("ss_term", "chap", "result", "title", "omk_", "ss_item", "ss_pzzl", "ss_cap", "ss_shop"))
+T8_MENUS = tuple("ss/eng/" + n for n in ("ss_term", "chap", "result", "title", "omk_", "ss_item", "ss_pzzl", "ss_cap", "ss_shop", "ada_"))
 
 
 class Ps2Disc:

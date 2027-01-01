@@ -29,8 +29,11 @@ AFS_BASE = {0: 1, 1: 82}                  # fn_0016c210
 BLK_NAME = {0: "bgm", 1: "evt"}
 # The disc's hed ends at RIT 0x3E, but its AFS goes on (st060.adx...). The Mercenaries ask for 0x3F-0x42 (Leon, Ada, Krauser,
 # HUNK: SLUS_211.34 3AA398, the game's own table); without an entry SndStrReq refused them and the mode had no music. The PS2
-# hed has no volume for them: they get the entry of 0x3D, the theme of the fifth character (Wesker).
-MERC_RITS, MERC_LIKE = range(0x3F, 0x43), 0x3D
+# hed has no volume for them: they get the entry of 0x3D, the theme of the fifth character (Wesker). 0x43-0x50 are the music of
+# Separate Ways (rooms r5xx, its title menu and mission screens), the last ones before block 1's files.
+MERC_RITS, MERC_LIKE = range(0x3F, 0x51), 0x3D
+# Block 1 likewise: the scenes of Separate Ways (r504 0x116, r513 276/277, r51d 279, r51e 280, the events' own numbers).
+EVT_RITS, EVT_LIKE = range(240, 281), 239
 be32 = lambda b, o: struct.unpack_from(">I", b, o)[0]
 
 
@@ -63,10 +66,11 @@ def rits(hed):
         num, sbh, rit = be32(hed, base), base + be32(hed, base + 4), base + be32(hed, base + 8)
         out[blk] = (num, [sbh + be32(hed, sbh + 4 * struct.unpack_from(">h", hed, rit + 0x10 * i)[0]) for i in range(num)],
                     [hed[rit + 0x10 * i:rit + 0x10 * i + 0x10] for i in range(num)])
-    num, shds, ritb = out[0]
-    if num == MERC_RITS.start:
-        n = len(MERC_RITS)
-        out[0] = (num + n, shds + [shds[MERC_LIKE]] * n, ritb + [ritb[MERC_LIKE]] * n)
+    for blk, more, like in ((0, MERC_RITS, MERC_LIKE), (1, EVT_RITS, EVT_LIKE)):
+        num, shds, ritb = out[blk]
+        if num == more.start:
+            n = len(more)
+            out[blk] = (num + n, shds + [shds[like]] * n, ritb + [ritb[like]] * n)
     return out
 
 

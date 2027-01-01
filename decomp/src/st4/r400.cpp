@@ -530,6 +530,9 @@ void emset_boss(int no, int dir)
     em.setAng(&ang);
 }
 
+#ifdef RE4_PSP
+extern "C" int re4_em_less;  // port/src/psp/room_menu.cpp: fewer enemies alive at once (a choice of this port)
+#endif
 // Resets list entry `no` (chk: only while fewer than 10 enemies are alive); 1 when it was set.
 int em_reset(int no, int chk)
 {
@@ -537,7 +540,7 @@ int em_reset(int no, int chk)
     if (pG->Room_flg[0] & 0xE000) {
         return 0;
     }
-    if (chk == 1 && r400_work->cnt > 7) {
+    if (chk == 1 && (int)r400_work->cnt > 7 - re4_em_less) {
         return 0;
     }
 #else

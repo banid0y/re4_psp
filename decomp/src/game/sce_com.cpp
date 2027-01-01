@@ -612,6 +612,28 @@ void SceSetItemEvent(int atNo, int itemNo, int flagNo, int cut, TaskFunc func, T
 void getChapterSection(int no, int* chap, int* sect)
 {
     switch (no) {
+#ifdef RE4_PSP
+    case 20:   // 7-1 .. 7-5: Separate Ways (PS2 table 3C1C60)
+        *chap = 7;
+        *sect = 1;
+        break;
+    case 21:
+        *chap = 7;
+        *sect = 2;
+        break;
+    case 22:
+        *chap = 7;
+        *sect = 3;
+        break;
+    case 23:
+        *chap = 7;
+        *sect = 4;
+        break;
+    case 24:
+        *chap = 7;
+        *sect = 5;
+        break;
+#endif
     case 0:
         *chap = 1;
         *sect = 1;
@@ -1461,7 +1483,7 @@ int SceThinOutGanado(int limit, int hidden)
         for (u32 i = 0; i < EmMgr.getArrayNum(); i++) {
             cEm* em = EmMgr.fastAt(i);
 
-            if (em->id < 0x10 || em->id > 0x20 || SceCheckEmAlive(em) != 1 || em->type == 22 || em->type == 2 || em->type == 5 ||
+            if (!IsGanado(em->id) || SceCheckEmAlive(em) != 1 || em->type == 22 || em->type == 2 || em->type == 5 ||
                 em->type == 6 || em->type == 10 || em->type == 13 || (em->flag & 0x10000000)) {
                 continue;
             }

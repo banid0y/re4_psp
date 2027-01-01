@@ -231,6 +231,9 @@ int mapDataInit_St4D(SUB_SCREEN* wk);
 int mapDataInit_St4E(SUB_SCREEN* wk);
 int mapDataInit_St4F(SUB_SCREEN* wk);
 int mapDataInit_St4G(SUB_SCREEN* wk);
+#ifdef RE4_PSP
+int mapDataInit_St5(SUB_SCREEN* wk, int area);
+#endif
 void mapTblInit(SUB_SCREEN* wk);
 void mapModelAlloc(SUB_SCREEN* wk);
 void mapModelInit(SUB_SCREEN* wk);
@@ -324,12 +327,64 @@ MapDoor map_door_st4g[8] = {
     {-1, 0, 0, 0, 0xFF}, {0, 0, 0, 0, 0xFF}, {1, 90, 0, 0, 0xFF}, {2, 90, 0, 0, 0xFF},
     {3, 0, 0, 0, 0xFF},  {4, 0, 0, 0, 0xFF}, {5, 90, 0, 0, 0xFF}, {6, 0, 0, 0, 0xFF},
 };
+#ifdef RE4_PSP   // Separate Ways, stage 5 (sscrn.rel 389C0..38B38); flagNo 128 and up: re4_key_word
+MapDoor map_door_st5a[8] = {
+    {-1, 0, 0, 0, 0xFF}, {0, 0, 1, 87, 0xFF}, {1, 64, 2, 129, 0x3B}, {2, 124, 1, 87, 0xFF},
+    {3, 110, 2, 130, 0x3C}, {4, 90, 1, 87, 0xFF}, {5, 114, 1, 87, 0xFF}, {6, 110, 1, 87, 0xFF},
+};
+MapDoor map_door_st5b[18] = {
+    {-1, 0, 0, 0, 0xFF}, {0, 0, 0, 0, 0xFF}, {1, 90, 2, 131, 0x81}, {2, 105, 1, 87, 0xFF},
+    {3, 90, 1, 87, 0xFF}, {4, 64, 1, 87, 0xFF}, {5, 124, 1, 87, 0xFF}, {6, 164, 0, 0, 0xFF},
+    {7, 114, 0, 0, 0xFF}, {8, 90, 1, 87, 0xFF}, {9, 43, 0, 0, 0xFF}, {10, 100, 1, 87, 0xFF},
+    {11, 90, 1, 87, 0xFF}, {12, 90, 0, 0, 0xFF}, {13, 0, 0, 0, 0xFF}, {14, 20, 0, 0, 0xFF},
+    {15, 0, 0, 0, 0xFF}, {16, 105, 0, 0, 0xFF},
+};
+MapDoor map_door_st5c[14] = {
+    {-1, 0, 0, 0, 0xFF}, {0, 0, 0, 0, 0xFF}, {1, 0, 0, 0, 0xFF}, {2, 0, 0, 0, 0xFF},
+    {3, 90, 0, 0, 0xFF}, {4, 0, 1, 87, 0xFF}, {5, 135, 1, 87, 0xFF}, {6, 0, 1, 87, 0xFF},
+    {7, 90, 1, 87, 0xFF}, {8, 90, 2, 132, 0xFF}, {9, 0, 1, 87, 0xFF}, {10, 45, 0, 0, 0xFF},
+    {11, 0, 0, 0, 0xFF}, {12, 0, 1, 87, 0xFF},
+};
+MapDoor map_door_st5d[5] = {
+    {-1, 0, 0, 0, 0xFF}, {0, 0, 0, 0, 0xFF}, {1, 90, 0, 0, 0xFF}, {2, 90, 0, 0, 0xFF},
+    {3, 90, 2, 151, 0xFF},
+};
+MapDoor map_door_st5e[3] = {
+    {-1, 0, 0, 0, 0xFF}, {0, 0, 0, 0, 0xFF}, {1, 90, 0, 0, 0xFF},
+};
+MapDoor map_door_st5f[4] = {
+    {-1, 0, 0, 0, 0xFF}, {0, 0, 0, 0, 0xFF}, {1, 0, 0, 0, 0xFF}, {2, 90, 0, 0, 0xFF},
+};
+MapDoor map_door_st5g[10] = {
+    {-1, 0, 0, 0, 0xFF}, {0, 0, 1, 87, 0xFF}, {1, 21, 2, 149, 0xFF}, {2, 83, 2, 150, 0xFF},
+    {3, 45, 2, 152, 0xFF}, {4, 90, 0, 0, 0xFF}, {5, 90, 0, 0, 0xFF}, {6, 0, 0, 0, 0xFF},
+    {7, 0, 0, 0, 0xFF}, {8, 90, 0, 0, 0xFF},
+};
+MapDoor map_door_st5h[7] = {
+    {-1, 0, 0, 0, 0xFF}, {0, 0, 1, 87, 0xFF}, {1, 90, 1, 87, 0xFF}, {2, 90, 0, 0, 0xFF},
+    {3, 0, 0, 0, 0xFF}, {4, 135, 0, 0, 0xFF}, {5, 90, 0, 0, 0xFF},
+};
+#endif
+#ifdef RE4_PSP
+MapDoorTbl map_door_tbl[26] = {   // sscrn.rel 38B38
+#else
 MapDoorTbl map_door_tbl[18] = {
+#endif
     {map_door_none, 1},  {map_door_st1, 25}, {map_door_st2a, 47}, {map_door_st2b, 12},
     {map_door_st2c, 3},  {map_door_st3a, 2}, {map_door_st3b, 7},  {map_door_st3c, 11},
     {map_door_st3d, 6},  {map_door_st3e, 26}, {map_door_st3f, 7}, {0, 0},
     {0, 0},              {0, 0},             {0, 0},              {0, 0},
     {0, 0},              {map_door_st4g, 8},
+#ifdef RE4_PSP
+    {map_door_st5a, 8},
+    {map_door_st5b, 18},
+    {map_door_st5c, 14},
+    {map_door_st5d, 5},
+    {map_door_st5e, 3},
+    {map_door_st5f, 4},
+    {map_door_st5g, 10},
+    {map_door_st5h, 7},
+#endif
 };
 
 static u8 treasure_mark_num = 14;
@@ -353,11 +408,84 @@ static const CAMERA_POINT map_cam_entire[4] = {
     {{-425.0f, 104000.0f, -3210.0f}, {-425.0f, 0.0f, -3210.0f}, 0.0f, 55.0f},
 };
 
+#ifdef RE4_PSP
+// Whole-map cameras of areas 18..25 and of area 0 (last row). The PS2 (sscrn.rel 3D070) films them with a 10 degree
+// lens from far above; here the heights are brought to this file's 55 degrees (same width of map in view).
+static const CAMERA_POINT map_cam_st5[9] = {
+    {{6500.0f, 30250.0f, 3500.0f}, {6500.0f, 0.0f, 3500.0f}, 0.0f, 55.0f},
+    {{2500.0f, 67230.0f, -4500.0f}, {2500.0f, 0.0f, -4500.0f}, 0.0f, 55.0f},
+    {{-2800.0f, 28570.0f, -12500.0f}, {-2800.0f, 0.0f, -12500.0f}, 0.0f, 55.0f},
+    {{0.0f, 21010.0f, -4300.0f}, {0.0f, 0.0f, -4300.0f}, 0.0f, 55.0f},
+    {{-1000.0f, 13780.0f, -1200.0f}, {-1000.0f, 0.0f, -1200.0f}, 0.0f, 55.0f},
+    {{-24000.0f, 13780.0f, 12000.0f}, {-24000.0f, 0.0f, 12000.0f}, 0.0f, 55.0f},
+    {{7500.0f, 26890.0f, -8300.0f}, {7500.0f, 0.0f, -8300.0f}, 0.0f, 55.0f},
+    {{1700.0f, 19330.0f, -8500.0f}, {1700.0f, 0.0f, -8500.0f}, 0.0f, 55.0f},
+    {{0.0f, 16810.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, 0.0f, 55.0f},
+};
+// Limits of the scrolling, 2000 units each: x min, z min, x max, z max (sscrn.rel 38C30).
+static const s8 map_lim_st5[9][4] = {
+    {-3, -2, 9, 6},
+    {-13, -12, 17, 8},
+    {-5, -10, 3, -2},
+    {-4, -5, 4, 1},
+    {-4, -2, 3, 1},
+    {-15, 4, -9, 8},
+    {1, -8, 7, 0},
+    {-1, -7, 3, -1},
+    {0, 0, 0, 0},
+};
+
+// Row of the two tables above for the current room, -1 outside stage 5.
+static int mapSt5Row()
+{
+    if (getStageNo() != 5) {
+        return -1;
+    }
+    int area = getAreaNo(SubScreenWk.room_no);
+    return area >= 18 && area <= 25 ? area - 18 : 8;
+}
+
+// F_14628: keeps a map camera point inside the area.
+static void mapSt5Clamp(Vec* p)
+{
+    int row = mapSt5Row();
+
+    if (row < 0) {
+        return;
+    }
+    const s8* l = map_lim_st5[row];
+    if (p->x < l[0] * 2000.0f) {
+        p->x = l[0] * 2000.0f;
+    } else if (p->x > l[2] * 2000.0f) {
+        p->x = l[2] * 2000.0f;
+    }
+    if (p->z < l[1] * 2000.0f) {
+        p->z = l[1] * 2000.0f;
+    } else if (p->z > l[3] * 2000.0f) {
+        p->z = l[3] * 2000.0f;
+    }
+}
+#endif
+
 // Mark models per area: goal, merchant, treasure, coin, typewriter.
+#ifdef RE4_PSP
+static const int mark_model_tbl[26][5] = {   // rows 18..25: sscrn.rel 3D550
+#else
 static const int mark_model_tbl[18][5] = {
+#endif
     {0, 0, 0, 0, 0}, {1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}, {1, 0, 1, 0, 0}, {1, 0, 0, 0, 0},
     {1, 1, 1, 1, 1}, {1, 1, 0, 0, 1}, {1, 1, 0, 0, 1}, {1, 1, 1, 1, 1}, {1, 1, 0, 0, 1}, {0, 0, 1, 0, 0},
     {0, 0, 1, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 1, 0, 0}, {1, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 0, 0, 0, 0},
+#ifdef RE4_PSP
+    {1, 1, 1, 0, 1},
+    {1, 1, 1, 0, 1},
+    {1, 1, 1, 0, 1},
+    {1, 1, 1, 0, 0},
+    {1, 1, 0, 0, 1},
+    {1, 0, 1, 0, 1},
+    {1, 1, 1, 0, 1},
+    {1, 0, 0, 0, 0},
+#endif
 };
 
 // Stage flag / door unlock flag / item flag bit tests (one bit per number, word tables in pG), the
@@ -371,6 +499,11 @@ static inline u32 flagBit(u32 tbl, u32 no)
 // bits (castle / village-end), 1 the village once Scenario_flg[0] bit 2 is set, else 0 (prologue).
 int getStageNo()
 {
+#ifdef RE4_PSP
+    if (pG->stage_no == 5) {   // sscrn.rel DD38
+        return 5;
+    }
+#endif
     if (pG->stage_no == 4) {
         return 4;
     }
@@ -452,6 +585,31 @@ int getAreaNo(u32 room)
         default:
             return 17;
         }
+#ifdef RE4_PSP
+    case 5:   // Separate Ways, sscrn.rel DDD0
+        switch (room) {
+        case 0x500 ... 0x503:
+            return 18;
+        case 0x504 ... 0x50B:
+        case 0x520:
+            return 19;
+        case 0x50C ... 0x510:
+            return 20;
+        case 0x512:
+        case 0x514:
+            return 21;
+        case 0x513:
+            return 22;
+        case 0x515 ... 0x517:
+            return 23;
+        case 0x518 ... 0x51C:
+            return 24;
+        case 0x51D ... 0x51F:
+            return 25;
+        default:
+            return 0;
+        }
+#endif
     }
 }
 
@@ -513,6 +671,25 @@ void stageNameDisp(SUB_SCREEN* wk)
     IdSub.unitPtr(0x31, IDC_SSCRN_NEAR_0)->be_flag &= ~8;
     IdSub.unitPtr(0x32, IDC_SSCRN_NEAR_0)->be_flag &= ~8;
     IdSub.unitPtr(0x33, IDC_SSCRN_NEAR_0)->be_flag &= ~8;
+#ifdef RE4_PSP
+    if (getStageNo() == 5) {   // sscrn.rel E2F8: title by area, none for an unknown one
+        switch (getAreaNo(wk->room_no)) {
+        case 18 ... 19:
+            id = 0x31;
+            break;
+        case 20:
+            id = 0x32;
+            break;
+        case 21 ... 25:
+            id = 0x33;
+            break;
+        default:
+            return;
+        }
+        IdSub.unitPtr(id, IDC_SSCRN_NEAR_0)->be_flag |= 8;
+        return;
+    }
+#endif
     switch ((s8) wk->stage_no) {
     case 1:
         id = 0x31;
@@ -568,7 +745,11 @@ void markPlayerDisp(SUB_SCREEN* wk, int sw)
         markCharDisp(u, wk->pl_mat_map);
         u->be_flag |= 8;
         u = IdSub.unitPtr(1, IDC_SSCRN_0);
+#ifdef RE4_PSP
+        if (pSUB && (pSUB->id == 3 || getStageNo() != 5)) {   // sscrn.rel 13558: only Ashley has a mark
+#else
         if (pSUB) {
+#endif
             markCharDisp(u, wk->map->subMapMat);
             u->be_flag |= 8;
         }
@@ -624,6 +805,12 @@ int markGoalPosition(SUB_SCREEN* wk, Vec* pos)
     int st4e[1] = {0};
     int st4f[1] = {0};
     int st4g[1] = {0};
+#ifdef RE4_PSP
+    static int st5a[4] = {0, 187, 188, 189};   // sscrn.rel E710
+    static int st5b[6] = {0, 193, 190, 191, 194, 192};
+    static int st5c[4] = {0, 199, 200, 201};
+    static int st5e[5] = {0, 195, 196, 197, 198};
+#endif
     SsMapWork* m = wk->map;
     int* tbl;
     int n;
@@ -680,6 +867,24 @@ int markGoalPosition(SUB_SCREEN* wk, Vec* pos)
         tbl = st4g;
         n = 1;
         break;
+#ifdef RE4_PSP
+    case 18:
+        tbl = st5a;
+        n = 4;
+        break;
+    case 19:
+        tbl = st5b;
+        n = 6;
+        break;
+    case 20:
+        tbl = st5c;
+        n = 4;
+        break;
+    case 22:
+        tbl = st5e;
+        n = 5;
+        break;
+#endif
     default:
         tbl = none;
         n = 1;
@@ -691,6 +896,11 @@ int markGoalPosition(SUB_SCREEN* wk, Vec* pos)
             no = i;
         }
     }
+#ifdef RE4_PSP
+    if (no >= m->pGoal->nParts) {
+        no = 0;
+    }
+#endif
     p = m->pGoal->getPartsPtr(no);
     *pos = p->pos;
     return 1;
@@ -928,6 +1138,20 @@ int markTreasureExist(int no)
     u8 st4c[12] = {0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52};
     u8 st4d[12] = {0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E};
 
+#ifdef RE4_PSP
+    if (SubScreenWk.map->area >= 18) {   // sscrn.rel F2E0
+        static const u8 st5[8][7] = {
+            {0x7B, 0x7C, 0x7D, 0x7E}, {0x80, 0x81, 0x82, 0x83, 0x84, 0x7B, 0x96}, {0x85, 0x87, 0x86}, {0x8A, 0x8B},
+            {0},                      {0x8C, 0x8D},                               {0x8F, 0x90, 0x91, 0x92}, {0},
+        };
+        int area = SubScreenWk.map->area - 18;
+
+        if (area >= 8 || no < 0 || no >= 7 || st5[area][no] == 0) {
+            return 0;
+        }
+        return FlagChkVar((u32) pG->Item_flg, st5[area][no]) == 0;
+    }
+#endif
     switch (SubScreenWk.map->area) {
     case 1:
         return FlagChkVar((u32) pG->Item_flg, st1[no]) == 0;
@@ -1043,6 +1267,11 @@ int markCoinPosition(SUB_SCREEN* wk, int no, Vec* pos)
 // 1 while medallion `no` of `stage` is still unbroken (checkSubMissionTarget).
 int markCoinExist(int stage, int no)
 {
+#ifdef RE4_PSP
+    if (getStageNo() == 5) {   // sscrn.rel F9D0: no medallions outside the village
+        return 1;
+    }
+#endif
     return checkSubMissionTarget(stage, no);
 }
 
@@ -1279,6 +1508,12 @@ void mapPositionCheck(cSatHeader* hdrB, cSatHeader* hdrA, Mtx plMat, Mtx partsMa
     if (multi) {
         a.y += map_dbg_ofs0;
         b.y += map_dbg_cam0[0];
+#ifdef RE4_PSP
+        if (multi == 2) {   // sscrn.rel 1039C: rooms with one floor close above the other
+            a.y = pl.y + 1000.0f;
+            b.y = pl.y - 1000.0f;
+        }
+#endif
     } else {
         a.y += 100000.0f;
         b.y -= 100000.0f;
@@ -1455,6 +1690,28 @@ int mapColor(u16 room)
     int n = 0;
     MAP_DISP_FLAG* p;
     int passed;
+
+#ifdef RE4_PSP
+    // Separate Ways (sscrn.rel 10998): every room of stage 5 has the row {room, 0, 89, 0}.
+    if (getStageNo() == 5) {
+        if (getAreaNo(room) < 18) {
+            return 4;
+        }
+        if (room == SubScreenWk.room_no) {
+            return 0;
+        }
+        if (room == 0x509 && SubScreenWk.room_no == 0x507) {   // 11774: the same place seen from the other floor
+            if (SubScreenWk.floor_no == 1) {
+                return 0;
+            }
+            return RoomData.checkPassed(room, 0) ? 1 : 2;
+        }
+        if (RoomData.checkPassed(room, 0)) {
+            return 1;
+        }
+        return ScfFlagChk(pG, 89) ? 2 : 4;
+    }
+#endif
 
     switch (getAreaNo(room)) {
     case 0:
@@ -1828,6 +2085,29 @@ int mapDataInit_St4G(SUB_SCREEN* wk)
     return p - map_room;
 }
 
+#ifdef RE4_PSP
+// Room lists of stage 5, areas 18..25 (map_obj5a..5h.dat): the sub-files follow the list from 0x0B.
+int mapDataInit_St5(SUB_SCREEN* wk, int area)
+{
+    static const u16 room[8][10] = {
+        {0x500, 0x501, 0x502, 0x503},
+        {0x504, 0x505, 0x506, 0x507, 0x508, 0x509, 0x50A, 0x50B, 0x520},
+        {0x50C, 0x50D, 0x50E, 0x50F, 0x510},
+        {0x512, 0x514},
+        {0x513},
+        {0x515, 0x516, 0x517},
+        {0x518, 0x519, 0x51A, 0x51B, 0x51C},
+        {0x51D, 0x51E, 0x51F},
+    };
+    MapRoomData* p = map_room;
+
+    for (int i = 0; room[area - 18][i]; i++) {
+        MAP_ROOM(room[area - 18][i], 0x0B + i);
+    }
+    return p - map_room;
+}
+#endif
+
 // Fills map_room[] for the current area, counts the room models (map_obj_num: door models follow
 // them) and finds the current room's index (roomIdx, -1 when it is not on this map).
 void mapTblInit(SUB_SCREEN* wk)
@@ -1887,6 +2167,11 @@ void mapTblInit(SUB_SCREEN* wk)
     case 17:
         map_room_num = mapDataInit_St4G(wk);
         break;
+#ifdef RE4_PSP
+    case 18 ... 25:
+        map_room_num = mapDataInit_St5(wk, wk->map->area);
+        break;
+#endif
     }
     wk->map_obj_num = 0;
     wk->map->roomIdx = -1;
@@ -1982,12 +2267,27 @@ void mapModelInit(SUB_SCREEN* wk)
         hitA = mapHitAddr(&map_room[m->roomIdx], 0);
         hitB = mapHitAddr(&map_room[wk->map->roomIdx], 1);
         parts = MapMgr.room(wk->map->roomIdx, 0)->getPartsPtr(0);
+#ifdef RE4_PSP
+        int multi = mapRoomNum(&map_room[wk->map->roomIdx]) - 1;
+        u16 room = map_room[wk->map->roomIdx].room;
+
+        if (room == 0x508 || room == 0x51C || room == 0x520) {   // sscrn.rel 13440
+            multi = 2;
+        } else if (multi > 1) {
+            multi = 1;
+        }
+        mapPositionCheck(hitB, hitA, wk->pl_mat, parts->mat, wk->pl_mat_map, multi);
+        if (pSUB) {
+            parts = MapMgr.room(wk->map->roomIdx, 0)->getPartsPtr(0);
+            mapPositionCheck(hitB, hitA, wk->sub_mat, parts->mat, wk->map->subMapMat, multi);
+#else
         mapPositionCheck(hitB, hitA, wk->pl_mat, parts->mat, wk->pl_mat_map,
                          mapRoomNum(&map_room[wk->map->roomIdx]) - 1);
         if (pSUB) {
             parts = MapMgr.room(wk->map->roomIdx, 0)->getPartsPtr(0);
             mapPositionCheck(hitB, hitA, wk->sub_mat, parts->mat, wk->map->subMapMat,
                              mapRoomNum(&map_room[wk->map->roomIdx]) - 1);
+#endif
         }
     }
     y = wk->pl_mat_map[1][3] / 100.0f;
@@ -2016,6 +2316,14 @@ void mapModelInit(SUB_SCREEN* wk)
                     col = floor + 5;
                 }
             }
+#ifdef RE4_PSP
+            if (col == 4 && getStageNo() == 5) {   // sscrn.rel 1375C
+                mdl->be_flag &= ~2;
+            }
+            if (col < 0 || col > 10) {
+                col = 5;
+            }
+#endif
             info = mdl->pModelInfo;
             u = id[col];
             if (info->be_flag & 2) {
@@ -2128,7 +2436,11 @@ void doorModelDisp(SUB_SCREEN* wk)
             }
         } else if (e->flagType == 2) {
             open = 1;
+#ifdef RE4_PSP
+            if (!(*re4_key_word(e->flagNo) & (0x80000000u >> (e->flagNo & 0x1F)))) {
+#else
             if (!FlagChkVar((u32) pG->Key_flg, e->flagNo)) {
+#endif
                 open = 0;
             }
         } else {
@@ -2198,6 +2510,10 @@ void mapCameraMove(SUB_SCREEN* wk)
         PSVECAdd(&pG->Camera.param.Campos, &d, &pG->Camera.param.Campos);
         d.y = 0.0f;
         PSVECAdd(&pG->Camera.param.Target, &d, &pG->Camera.param.Target);
+#ifdef RE4_PSP
+        mapSt5Clamp(&pG->Camera.param.Campos);
+        mapSt5Clamp(&pG->Camera.param.Target);
+#endif
         if (pG->Camera.param.Campos.y <= zoomInLimit()) {
             pG->Camera.param.Campos.y = zoomInLimit();
         }
@@ -2211,12 +2527,26 @@ void mapCameraMove(SUB_SCREEN* wk)
 // Camera height of the whole-stage view (map_cam_entire of the stage).
 f32 zoomOutLimit()
 {
+#ifdef RE4_PSP
+    int row = mapSt5Row();   // sscrn.rel 146D0
+
+    if (row >= 0) {
+        return map_cam_st5[row].Campos.y;
+    }
+#endif
     return map_cam_entire[(s8) SubScreenWk.stage_no].Campos.y;
 }
 
 // Whole-stage camera of the stage into `out`; swaps the "zoom in" / "zoom out" button hints.
 void mapCameraEntire(SUB_SCREEN* wk, CAMERA_POINT* out)
 {
+#ifdef RE4_PSP
+    int row = mapSt5Row();   // sscrn.rel 146F8
+
+    if (row >= 0) {
+        *out = map_cam_st5[row];
+    } else
+#endif
     *out = map_cam_entire[(s8) wk->stage_no];
     IdSub.unitPtr(1, IDC_SSCRN_CKPT_1)->be_flag |= 8;
     IdSub.unitPtr(1, IDC_SSCRN_CKPT_1)->rev_flag &= 0xF0;
@@ -2226,6 +2556,11 @@ void mapCameraEntire(SUB_SCREEN* wk, CAMERA_POINT* out)
 // Closest camera height: 4000 units of half-width at the current fov.
 f32 zoomInLimit()
 {
+#ifdef RE4_PSP
+    if (getStageNo() == 5) {   // sscrn.rel 147A0
+        return 3000.0f / tanf(pG->Camera.param.Fovy * 0.5f * 3.1415927f / 180.0f);
+    }
+#endif
     return 4000.0f / tanf(pG->Camera.param.Fovy * 0.5f * 3.1415927f / 180.0f);
 }
 
@@ -2253,6 +2588,15 @@ void mapCameraZoomIn(SUB_SCREEN* wk, CAMERA_POINT* out)
         d.z = d.x * 0.75f;
     }
     h = d.z / tanf(pG->Camera.param.Fovy * 0.5f * 3.1415927f / 180.0f);
+#ifdef RE4_PSP
+    if (getStageNo() == 5) {   // sscrn.rel 14A58: a margin round the two marks, never closer than twice the limit
+        h *= 1.25f;
+        if (h <= zoomInLimit()) {
+            h = zoomInLimit() * 2.0f;
+        }
+        mapSt5Clamp(&mid);
+    }
+#endif
     if (h <= zoomInLimit()) {
         h = zoomInLimit();
     }
@@ -2350,6 +2694,11 @@ void mapAreaFilename(int area, char* name)
     case 17:
         sprintf(name, "SS/cmn/map_obj4g.dat");
         break;
+#ifdef RE4_PSP
+    case 18 ... 25:   // sscrn.rel 14C98
+        sprintf(name, "SS/cmn/map_obj5%c.dat", 'a' + area - 18);
+        break;
+#endif
     }
 }
 
@@ -2362,6 +2711,11 @@ void SsMapInit::init(SUB_SCREEN* wk)
     } else {
         state = 0;
     }
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // sscrn.rel 14FAC: Ada has the whole map from the start
+        ScfFlagOn(pG, 89);
+    }
+#endif
 }
 
 // Loads the map screen: state 0 run the previous screen's scrn_out_func and drop its ids, 1 one
@@ -2488,6 +2842,15 @@ void SsMapMain::init(SUB_SCREEN* wk)
     IdSub.unitPtr(1, IDC_SSCRN_CKPT_1)->be_flag &= ~8;
     IdSub.unitPtr(0, IDC_SSCRN_CKPT_1)->be_flag &= ~8;
     IdSub.unitPtr(2, IDC_SSCRN_CKPT_1)->be_flag &= ~8;
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // sscrn.rel 15B04..15BB8
+        wk->map->area = getAreaNo(wk->room_no);
+        if (!scf_check_treasure()) {
+            IdSub.unitPtr(0x14, IDC_SSCRN_CKPT_1)->be_flag &= ~8;
+        }
+        IdSub.unitPtr(0x13, IDC_SSCRN_CKPT_1)->be_flag &= ~8;
+    } else {
+#endif
     if (!ScfFlagChk(pG, SCF_R104_MEET_MERCHANT)) {
         IdSub.unitPtr(0x12, IDC_SSCRN_CKPT_1)->be_flag &= ~8;
     }
@@ -2497,6 +2860,9 @@ void SsMapMain::init(SUB_SCREEN* wk)
     if (ItemMgr.num(0xB0) == 0 && !ScfFlagChk(pG, SCF_CONTACT_MERCHANT)) {
         IdSub.unitPtr(0x13, IDC_SSCRN_CKPT_1)->be_flag &= ~8;
     }
+#ifdef RE4_PSP
+    }
+#endif
     sscrnMainMenuInit(wk, 0);
     markGoalDisp(wk, 0);
     markPlayerDisp(wk, 0);
@@ -2524,12 +2890,45 @@ int scf_check_merchant()
     return mark_model_tbl[m->area][1];
 }
 
+#ifdef RE4_PSP
+// Treasure map item of a stage 5 area (sscrn.rel 15D08, 16EE8): missions 1 to 5, 0x10B..0x10F.
+static int mapSt5TreasureItem(int area)
+{
+    switch (area) {
+    case 18:
+        return 0x10B;
+    case 19:
+        return 0x10C;
+    case 20:
+        return 0x10D;
+    case 21 ... 23:
+        return 0x10E;
+    case 24 ... 25:
+        return 0x10F;
+    }
+    return 0;
+}
+
+// Same for an area without a map item: nothing owned.
+static int mapSt5TreasureOwned(int area)
+{
+    int id = mapSt5TreasureItem(area);
+
+    return id && ItemMgr.num(id);
+}
+#endif
+
 // Treasure marks are shown when the area has them and the stage's treasure map item is owned
 // (0xA9 village, 0x54 castle, 0x55 island).
 int scf_check_treasure()
 {
     int area = SubScreenWk.map->area;
 
+#ifdef RE4_PSP
+    if (getStageNo() == 5) {
+        return mapSt5TreasureOwned(area) ? mark_model_tbl[area][2] : 0;
+    }
+#endif
     switch (area) {
     case 1:
         if (ItemMgr.search(0xA9) == 0) {
@@ -2868,11 +3267,19 @@ void MapModeSelect::init(SUB_SCREEN* wk)
     u->timer[2] = 0;
     u->timer[1] = 0;
     u->timer[0] = 0;
+#ifdef RE4_PSP
+    if (ScfFlagChk(pG, getStageNo() == 5 ? SCF_R104_MERCHANT_MARK : SCF_R104_MEET_MERCHANT)) {   // sscrn.rel 16E34
+#else
     if (ScfFlagChk(pG, SCF_R104_MEET_MERCHANT)) {
+#endif
         u = IdSub.unitPtr(0x61, IDC_SSCRN_NEAR_0);
         u->be_flag &= ~8;
     }
+#ifdef RE4_PSP
+    if (getStageNo() == 5 ? mapSt5TreasureOwned(m->area) : ItemMgr.num(0xA9)) {
+#else
     if (ItemMgr.num(0xA9)) {
+#endif
         u = IdSub.unitPtr(0x62, IDC_SSCRN_NEAR_0);
         u->be_flag &= ~8;
     }
@@ -2940,7 +3347,11 @@ void MapModeSelect::move(SUB_SCREEN* wk)
     if (Key.trg & 0x80000000) {
         switch (m->modeCursor) {
         case 1:
+#ifdef RE4_PSP
+            if (!ScfFlagChk(pG, getStageNo() == 5 ? SCF_R104_MERCHANT_MARK : SCF_R104_MEET_MERCHANT)) {   // 173BC
+#else
             if (!ScfFlagChk(pG, SCF_R104_MEET_MERCHANT)) {
+#endif
                 return;
             }
             break;
@@ -2950,6 +3361,14 @@ void MapModeSelect::move(SUB_SCREEN* wk)
             }
             break;
         case 2:
+#ifdef RE4_PSP
+            if (getStageNo() == 5) {   // sscrn.rel 17410
+                if (!mapSt5TreasureOwned(m->area)) {
+                    return;
+                }
+                break;
+            }
+#endif
             if (ItemMgr.search(0xA9) == 0) {
                 return;
             }

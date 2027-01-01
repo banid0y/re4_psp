@@ -234,6 +234,11 @@ void cObjMachinegun::setMotion(cPlayer* pl)
     WEP_MOT(pl, 0x3A, 0x37);
     WEP_MOT(pl, 0x41, 0x38);
     WEP_MOT(pl, 0x42, 0x39);
+#ifdef RE4_PSP   // the hand in the Separate Ways costume (PS2)
+    if (pG->pl_costume == 3) {
+        pl->Body->initWepHand((u32) WEP_ARC_PTR(0x3B));
+    } else
+#endif
     pl->Body->initWepHand((u32) WEP_ARC_PTR(0xC));
     pl->setRightHand(1);
     pl->setLeftHand(1);

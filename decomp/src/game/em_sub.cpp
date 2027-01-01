@@ -1983,13 +1983,16 @@ int LifeDownSet2(cEm* pEm, int dm_val, int rnd, int flag)
         case 0x34: case 0x35:
         case 0x37: case 0x38: case 0x39: case 0x3A:
         case 0x3C:
+#ifdef RE4_PSP
+        case 0x3F: case 0x70 ... 0x7F:
+#endif
             if (pG->Game_level > 5) {
                 rate = 1.0f - (f32) (int) (pG->Game_level - 5) * 0.03f;
             } else {
                 rate = 2.0f - (f32) pG->Game_level * 0.2f;
             }
             dm_val = (int) ((f32) dm_val * rate);
-            if (pEm->id >= 0x10 && pEm->id <= 0x3F && dm_val > 100) {
+            if (((pEm->id >= 0x10 && pEm->id <= 0x3F) || IsGanado(pEm->id)) && dm_val > 100) {
                 GameAddPoint(LVADD_EM_DAMAGE);
             }
             break;
@@ -2631,14 +2634,24 @@ static int DropSet(int* ret_id, int* ret_num, int id, int num)
     return 1;
 }
 
+#ifdef RE4_PSP
+// Separate Ways: Ada's shotgun 0x47, Chicago typewriter 0x53 and bowgun 0x10 count too (the PS2 asks for them in every mode).
+static bool DropSwHas(int id)
+{
+    return SysFlagChk(pG, SYS_SEPARATE_WAYS) && ItemMgr.num(id);
+}
+#else
+#define DropSwHas(id) false
+#endif
+
 static bool DropHasShotgun()
 {
-    return ItemMgr.num(0x2C) || ItemMgr.num(0x2D) || ItemMgr.num(0x94);
+    return DropSwHas(0x47) || ItemMgr.num(0x2C) || ItemMgr.num(0x2D) || ItemMgr.num(0x94);
 }
 
 static bool DropHasTmp()
 {
-    return ItemMgr.num(0x30) || ItemMgr.num(0x32) || ItemMgr.num(0x3E);
+    return DropSwHas(0x53) || ItemMgr.num(0x30) || ItemMgr.num(0x32) || ItemMgr.num(0x3E);
 }
 
 static bool DropHasMagnum()
@@ -2759,20 +2772,25 @@ int GetDropBullet(int* ret_id, int* ret_num)
     }
 
     bool easy = pG->game_mode == 3;
+#ifdef RE4_PSP
+    bool much = easy || SysFlagChk(pG, SYS_SEPARATE_WAYS);   // PS2 1C51A8: the larger stocks of Easy
+#else
+    bool much = easy;
+#endif
     bool r11c = pG->room_id == 0x11C;
     u32 handgun = ItemMgr.bulletNumTotal(4);
     u32 shell = ItemMgr.bulletNumTotal(0x18);
     u32 tmp = ItemMgr.bulletNumTotal(0x20);
     u32 rifle = ItemMgr.bulletNumTotal(0x46);
     u32 magnum = ItemMgr.bulletNumTotal(0);
-    u32 lim = easy ? 100 : 70;
-    bool shotOk = shell < (easy ? 30u : 25u) && DropHasShotgun();
+    u32 lim = much ? 100 : 70;
+    bool shotOk = shell < (much ? 30u : 25u) && DropHasShotgun();
     bool tmpOk = tmp < 200 && DropHasTmp();
     bool hasRifle = ItemMgr.num(0x36) || ItemMgr.num(0xAB);
     bool only = false;   // no other gun than handguns
 
     if (!DropHasShotgun() && !DropHasTmp() && !DropHasMagnum() && !DropHasMine() && !hasRifle && !ItemMgr.num(0x37) &&
-        !ItemMgr.num(0x34)) {
+        !ItemMgr.num(0x34) && !DropSwHas(0x10)) {
         only = true;
         lim = 999;
     }
@@ -2818,6 +2836,16 @@ int GetDropBullet(int* ret_id, int* ret_num)
     }
     if (r - 90 < 3) {
         static const u8 grenade[5] = {1, 1, 2, 2, 0xE};
+#ifdef RE4_PSP
+        if (DropSwHas(0x10)) {   // PS2 1C58F4: bolts for the bowgun (after the grenade roll)
+            int g = grenade[DropRnd(5)];
+
+            if (DropRnd(100) < 75) {
+                return DropSet(ret_id, ret_num, 0x11, 1);
+            }
+            return DropSet(ret_id, ret_num, g, 0);
+        }
+#endif
         return DropSet(ret_id, ret_num, grenade[DropRnd(5)], 0);
     }
     int rate = easy ? 5 : 9;
@@ -3013,6 +3041,9 @@ int RandomItemCk(int em_id, int* ret_id, int* ret_num, int ctrl_flag)
     case 0x20:
     case 0x22:
     case 0x36:
+#ifdef RE4_PSP
+    case 0x70 ... 0x7A:
+#endif
         // PS2 rates from here on (0x1C61C0)
         if (r < (pG->game_mode == 3 || pG->stage_no < 2 ? 17 : 20)) {
             return RandomMoney(em_id, ret_id, ret_num);
@@ -3020,6 +3051,11 @@ int RandomItemCk(int em_id, int* ret_id, int* ret_num, int ctrl_flag)
         /* fallthrough */
     case 0x25:
         // The less ammunition the player has, the more drops; always more on Easy.
+#ifdef RE4_PSP
+        if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 1C6388
+            lim = 47;
+        } else
+#endif
         if (SysFlagChk(pG, SYS_OMAKE_ADA_GAME) || pG->game_mode == 3) {
             lim = 47;
         } else if ((u32) bullet >= 176) {
@@ -3029,7 +3065,11 @@ int RandomItemCk(int em_id, int* ret_id, int* ret_num, int ctrl_flag)
         } else {
             lim = pG->stage_no > 1 ? 65 : 40;
         }
-        if (!SysFlagChk(pG, SYS_OMAKE_ADA_GAME) && em_id == 0x25 && (u32) bullet < 100 && lim < 75) {
+        if (!SysFlagChk(pG, SYS_OMAKE_ADA_GAME) &&
+#ifdef RE4_PSP
+            !SysFlagChk(pG, SYS_SEPARATE_WAYS) &&
+#endif
+            em_id == 0x25 && (u32) bullet < 100 && lim < 75) {
             lim = 75;
         }
         if (r < lim || (No_drop_cnt > 2 && Rnd() % 10 > 4) || No_drop_cnt > ((u32) bullet < 80 ? 3 : 5) || (ctrl_flag & 1)) {
@@ -3158,6 +3198,9 @@ int RandomItemCk(int em_id, int* ret_id, int* ret_num, int ctrl_flag)
     case 0x20:
     case 0x22:
     case 0x36:
+#ifdef RE4_PSP
+    case 0x70 ... 0x7A:
+#endif
         return RandomMoney(em_id, ret_id, ret_num);
     }
     return 0;

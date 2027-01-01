@@ -40,6 +40,11 @@ static u32 SceExecOt;
 void ScenarioInit()
 {
     memclr_asm(&SceSys, sizeof(cSceSys));
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 274108: chapters 20..24
+        SceSys.m_chapter_no = 20;
+    }
+#endif
 }
 
 // Room start: resets the event / up-cut state and hand-over functions, kills the scenario tasks,

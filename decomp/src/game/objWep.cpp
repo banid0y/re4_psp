@@ -337,7 +337,11 @@ void drawPoint(Vec& lpos, Vec& lcross)
 // the camera trajectory.
 void cObjWep::getMarkerPos(Vec* lpos, Vec* lcross)
 {
+#ifdef RE4_PSP
+    static const Vec ofs[49] = {
+#else
     static const Vec ofs[46] = {
+#endif
         { 500.0f, 0.0f, 0.0f },      { 262.0f, -24.0f, 32.0f },   { 228.0f, -24.0f, 29.0f },
         { 156.0f, -6.0f, 90.0f },    { 231.0f, -24.0f, 30.5f },   { 378.5f, -1.7f, 61.7f },
         { 192.0f, -24.0f, 134.0f },  { -116.0f, -21.0f, 32.0f },  { -129.0f, -23.0f, 62.0f },
@@ -354,6 +358,9 @@ void cObjWep::getMarkerPos(Vec* lpos, Vec* lcross)
         { 0.0f, 0.0f, 0.0f },        { 0.0f, 0.0f, 0.0f },        { 0.0f, 0.0f, 0.0f },
         { 0.0f, 0.0f, 0.0f },        { 0.0f, 0.0f, 0.0f },        { 0.0f, 0.0f, 0.0f },
         { 0.0f, 0.0f, 0.0f },
+#ifdef RE4_PSP   // the PS2's 0x2E, 0x2F and 0x30 (Ada's bowgun)
+        { -57.3f, 0.0f, 46.8f },     { 500.0f, 0.0f, 0.0f },      { -12.0f, 28.0f, 134.0f },
+#endif
     };
     Vec v;
     cParts* parts;

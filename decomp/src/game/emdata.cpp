@@ -24,6 +24,9 @@ int GetEmEffId(int em_id)
 
     switch (em_id) {
     case 0x11 ... 0x20:
+#ifdef RE4_PSP
+    case 0x70 ... 0x75:
+#endif
         ret = 0x10;
         break;
     case 0x2B:

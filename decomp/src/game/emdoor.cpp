@@ -74,6 +74,9 @@ static inline void emDoorMatUpdate(cEmDoor* em)
 // pG->Key_flg bit of key `no`.
 static inline u32 emDoorKeyCk(u32 no)
 {
+#ifdef RE4_PSP
+    return *re4_key_word(no) & (0x80000000 >> (no & 0x1F));
+#endif
     u32* tbl = pG->Key_flg;
 
     return tbl[no >> 5] & (0x80000000 >> (no & 0x1F));
@@ -1811,9 +1814,13 @@ void emDoor_R1_Break(cEmDoor* pEm)
             *flg |= 1;
         }
         if (w->Key_flag != KYF_MAX) {
+#ifdef RE4_PSP
+            *re4_key_word(w->Key_flag) |= 0x80000000 >> (w->Key_flag & 0x1F);
+#else
             u32* tbl = pG->Key_flg;
 
             FlagOn(tbl, (u32) w->Key_flag);
+#endif
         }
         pEm->r_no_2++;
     }

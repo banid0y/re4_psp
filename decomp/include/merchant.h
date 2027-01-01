@@ -76,6 +76,15 @@ struct MERCHANT_INFO {
     u8 m_win_ratio_bad;
 };
 
+#ifdef RE4_PSP
+// Separate Ways: Ada's weapons come with their tune levels done (PS2 table at 2F01C8), level 1 upward.
+struct ADA_WEAPON_LEVEL {
+    u16 id;
+    s8 lv[4];   // power, speed, reload, capacity
+};
+const ADA_WEAPON_LEVEL* re4_ada_weapon_level(u16 id);   // the first row (all 1) for a weapon without an entry
+#endif
+
 // The merchant selected for the current room (merchantChar).
 class MerchantCharacter {
 public:

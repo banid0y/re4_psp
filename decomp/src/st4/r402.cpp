@@ -83,8 +83,11 @@ static void setLadderMotion(int no);
 static int R402EmFarDelete(int max);
 static void em_destroy();
 #define R402_N(gc, ps2) (ps2)
+extern "C" int re4_em_less;  // port/src/psp/room_menu.cpp: fewer enemies alive at once (a choice of this port)
+#define R402_C(gc, ps2) ((ps2) - re4_em_less)  // enemy counts: the menu's "fewer enemies"
 #else
 #define R402_N(gc, ps2) (gc)
+#define R402_C(gc, ps2) (gc)
 #endif
 static void OpenBoxTreasure(int no);
 static void OpenedBoxTreasure(int no);
@@ -737,7 +740,7 @@ static void R402EmSetMain()
     for (;;) {
         n = R402CalcActiveEmWarp();
         SceDebugDisp("LiveNum:[%d]", n);
-        if (n <= R402_N(8, 7)) {
+        if (n <= R402_C(8, 7)) {
             if (!(pG->Room_flg[1] & 0x20000)) {
                 if (r402_work->em[0x27].isActive() == 0 && r402_work->em[0x28].isActive() == 0) {
                     pG->Room_flg[1] |= 0x20000;
@@ -754,7 +757,7 @@ static void R402EmSetMain()
                 }
             }
         }
-        if ((pG->Room_flg[2] & 0x100000) && n <= R402_N(6, 5)) {
+        if ((pG->Room_flg[2] & 0x100000) && n <= R402_C(6, 5)) {
             if (!(pG->Room_flg[0] & 0x80)) {
                 pG->Room_flg[0] |= 0x80;
                 R402EmSetSub(0x6A, 0xFA, 1);
@@ -771,7 +774,7 @@ static void R402EmSetMain()
                 R402EmSetSub(0x6F, 0xF9, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x80000) && n <= R402_N(6, 5)) {
+        if ((pG->Room_flg[2] & 0x80000) && n <= R402_C(6, 5)) {
             if (!(pG->Room_flg[0] & 8)) {
                 pG->Room_flg[0] |= 8;
                 R402EmSetSub(0x1A, 0x93, 0);
@@ -825,7 +828,7 @@ static void R402EmSetMain()
             R402EmSetSubMugen(0xD, 0x82, &r402_work->c568, 20, 1);
             R402EmSetSubMugen(0xE, 0x83, &r402_work->c568, 20, 1);
         }
-        if ((pG->Room_flg[2] & 0x80000000) && n <= R402_N(8, 7)) {
+        if ((pG->Room_flg[2] & 0x80000000) && n <= R402_C(8, 7)) {
             if (!(pG->Room_flg[0] & 0x800000)) {
                 pG->Room_flg[0] |= 0x800000;
                 R402EmSetSub(0x4D, 0xD5, 0);
@@ -833,7 +836,7 @@ static void R402EmSetMain()
             }
         }
         u32 at = pG->Room_flg[2];   // a user variable stops thread_jumps from folding this test into the previous one
-        if ((at & 0x80000000) && n <= R402_N(7, 6)) {
+        if ((at & 0x80000000) && n <= R402_C(7, 6)) {
             if (!(pG->Room_flg[0] & 0x4000000)) {
                 pG->Room_flg[0] |= 0x4000000;
                 R402EmSetSub(0x4B, 0xD2, 1);
@@ -868,14 +871,14 @@ static void R402EmSetMain()
                 R402EmSetSubMugen(0x62, 0xEE, &r402_work->c558, 18, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x2000000) && n <= R402_N(8, 7)) {
+        if ((pG->Room_flg[2] & 0x2000000) && n <= R402_C(8, 7)) {
             if (!(pG->Room_flg[0] & 0x80000)) {
                 pG->Room_flg[0] |= 0x80000;
                 R402EmSetSub(0x51, 0xDA, 1);
                 R402EmSetSub(0x52, 0xDB, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x20000000) && n <= R402_N(6, 5)) {
+        if ((pG->Room_flg[2] & 0x20000000) && n <= R402_C(6, 5)) {
             if (!(pG->Room_flg[0] & 0x40000)) {
                 pG->Room_flg[0] |= 0x40000;
                 R402EmSetSub(0x4F, 0xD8, 1);
@@ -888,7 +891,7 @@ static void R402EmSetMain()
                 R402EmSetSubMugen(0x14, 0x8B, &r402_work->c55C, 25, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x800000) && n <= R402_N(8, 7)) {
+        if ((pG->Room_flg[2] & 0x800000) && n <= R402_C(8, 7)) {
             if (!(pG->Room_flg[0] & 0x8000)) {
                 cEmDoor* door;
 
@@ -900,12 +903,12 @@ static void R402EmSetMain()
                 }
             }
         }
-        if ((pG->Room_flg[2] & 0x10000000) && n <= R402_N(8, 7)) {
+        if ((pG->Room_flg[2] & 0x10000000) && n <= R402_C(8, 7)) {
             SceDebugDisp("DeadCount:[%d]", r402_work->c560);
             R402EmSetSubMugen(0x58, 0xE1, &r402_work->c560, 10, 1);
             R402EmSetSubMugen(0x59, 0xE2, &r402_work->c560, 10, 1);
         }
-        if ((pG->Room_flg[2] & 0x8000000) && n <= R402_N(5, 4)) {
+        if ((pG->Room_flg[2] & 0x8000000) && n <= R402_C(5, 4)) {
             SceDebugDisp("DeadCount:[%d]", r402_work->c550);
             R402EmSetSubMugen(0x33, 0xAD, &r402_work->c550, 45, 1);
             R402EmSetSubMugen(0x34, 0xAE, &r402_work->c550, 45, 0);
@@ -913,14 +916,14 @@ static void R402EmSetMain()
             R402EmSetSubMugen(0x36, 0xB0, &r402_work->c550, 45, 1);
             R402EmSetSubMugen(0x37, 0xB1, &r402_work->c550, 45, 1);
         }
-        if ((pG->Room_flg[2] & 0x8000) && n <= R402_N(9, 8)) {
+        if ((pG->Room_flg[2] & 0x8000) && n <= R402_C(9, 8)) {
             if (!(pG->Room_flg[1] & 0x10000) && MercSysWk.kill > 24) {
                 pG->Room_flg[1] |= 0x10000;
                 R402EmSetSub(0x38, 0xB3, 1);
             }
         }
         if (pG->Room_flg[2] & 0x4000000) {
-            if (n <= R402_N(6, 8)) {
+            if (n <= R402_C(6, 8)) {
                 if (!(pG->Room_flg[0] & 0x200)) {
                     if (MercSysWk.kill > 19) {
                         if (r402_work->em[0x38].isActive() != 1 || !(pG->Room_flg[1] & 0x10000)) {
@@ -939,7 +942,7 @@ static void R402EmSetMain()
                     }
                 }
             }
-            if (n <= R402_N(6, 5)) {
+            if (n <= R402_C(6, 5)) {
                 SceDebugDisp("DeadCount:[%d]", r402_work->c574);
                 R402EmSetSubMugen(0, 0x78, &r402_work->c574, 30, 1);
                 R402EmSetSubMugen(1, 0x79, &r402_work->c574, 30, 1);
@@ -955,7 +958,7 @@ static void R402EmSetMain()
             R402EmSetSubMugen(0x72, 0xEB, &r402_work->cNew, 15, 1);
         }
 #endif
-        if ((pG->Room_flg[2] & 0x20000) && n <= R402_N(6, 5)) {
+        if ((pG->Room_flg[2] & 0x20000) && n <= R402_C(6, 5)) {
             if (!(pG->Room_flg[0] & 0x40000000)) {
                 SceDebugDisp("DeadCount:[%d]", r402_work->c56C);
                 R402EmSetSubMugen(4, 0xB7, &r402_work->c56C, 20, 1);
@@ -970,7 +973,7 @@ static void R402EmSetMain()
                 R402EmSetSubMugen(0xB, 0x7F, &r402_work->c570, 25, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x10000) && n <= R402_N(7, 6)) {
+        if ((pG->Room_flg[2] & 0x10000) && n <= R402_C(7, 6)) {
             SceDebugDisp("DeadCount:[%d]", r402_work->c57C);
             R402EmSetSubMugen(0x5D, 0xE8, &r402_work->c57C, 15, 1);
             R402EmSetSubMugen(0x5E, 0xE9, &r402_work->c57C, 15, 1);

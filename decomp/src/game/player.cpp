@@ -173,6 +173,11 @@ void PlayerLifeReset()
         break;
     case 2:
         U16Set2(pG->pl_life, pG->pl_life_max, 1560);
+#ifdef RE4_PSP
+        if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 166774
+            U16Set2(pG->pl_life, pG->pl_life_max, 1200);
+        }
+#endif
         break;
     case 3:
         U16Set2(pG->pl_life, pG->pl_life_max, 1680);

@@ -98,6 +98,24 @@ void weaponFilename(char* name, int no)
         case 0x13: case 0x16: case 0x17: case 0x19: case 0x1F: case 0x20:
             sprintf(name, "SS/cmn/ss_wep30.dat");
             break;
+#ifdef RE4_PSP
+        // Separate Ways (sscrn.rel 18A78..18AB4): Ada's weapons of the PS2
+        case 0x07:
+            sprintf(name, "SS/cmn/ss_wep48.dat");
+            break;
+        case 0x0C:
+            sprintf(name, "SS/cmn/ss_wep49.dat");
+            break;
+        case 0x30:
+            sprintf(name, "SS/cmn/ss_wep50.dat");
+            break;
+        case 0x04:
+            sprintf(name, "SS/cmn/ss_wep54.dat");
+            break;
+        default:   // the PS2 leaves the name unset; the unarmed pose is what adaModelInit falls back to
+            sprintf(name, "SS/cmn/ss_wep34.dat");
+            break;
+#endif
         }
         break;
     case 4:
@@ -288,6 +306,29 @@ void ashleyModelInit()
     ssPlMotion = (cModel*) 1;
 }
 
+#ifdef RE4_PSP
+// Ada's weapons of Separate Ways (sscrn.rel 1A230 shotgun, 1A3F0 Chicago Typewriter, 1A5B0 bowgun, 1A798 Blacktail):
+// right hand `hand` and weapon `bin` / `tpl` from the weapon file, left hand `left` from the player archive, pose `pose`.
+// The entries are the ones of her Separate Ways outfit (3), the only one these weapons come with; any other outfit has
+// no such left hand in its archive and keeps the open one (18).
+static void ssAdaSwWepInit(int hand, int left, int bin, int tpl, int pose)
+{
+    SUB_SCREEN* wk = &SubScreenWk;
+    cModel* m = ssPlModel;
+    cModel* wep = ssWepModel;
+    int sw = pG->pl_costume == 3;
+    void* tex = sw ? PL_ARC(16) : PL_ARC(5);
+
+    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, hand), tex));
+    m->addModel(ssModInfoMgr.create(sw ? PL_ARC(left) : PL_ARC(18), tex));
+    wep->modelInit(WEP_ARC(wk, bin), WEP_ARC(wk, tpl));
+    wep->pList->pParent = m->getPartsPtr(10);
+    wep->scale.x = wep->scale.y = wep->scale.z = 1.0f;
+    ssModelLight(wep);
+    MotionSetCore(m, &m->Motion, WEP_ARC(wk, pose), 0, 0, 4, 0);
+}
+#endif
+
 // Ada's sub screen model with her weapon `no`: 0 hands (wep34), 1 handgun (wep38), 0xB machine gun
 // (wep39), 0xA rifle (wep40), grenades (wep30, with the ammo check); ssWepModel2 marks a weapon
 // model to fade/animate.
@@ -341,6 +382,21 @@ void adaModelInit(u16 no, u16 type)
     case 0x20:
         wep30Init(0x20, type);
         break;
+#ifdef RE4_PSP
+    case 0x07:   // sscrn.rel 194B8
+        ssAdaSwWepInit(7, 22, 4, 5, 8);
+        break;
+    case 0x0C:   // 194C8
+        ssAdaSwWepInit(7, 23, 5, 4, 8);
+        break;
+    case 0x30:   // 194D8
+        ssAdaSwWepInit(6, 20, 4, 5, 7);
+        MotionSetCore(wep, &wep->Motion, WEP_ARC(&SubScreenWk, 8), 0, 0, 4, 0);
+        break;
+    case 0x04:   // 194E8
+        ssAdaSwWepInit(7, 21, 5, 4, 8);
+        break;
+#endif
     default:
         wep34Init(no);
         break;
@@ -362,6 +418,12 @@ void adaModelInit(u16 no, u16 type)
             p->ang.x = -1.2217305f;
         }
     }
+    if (pG->pl_costume == 3) {  // PS2 (0x195d0): a part her Separate Ways outfit does not show
+        cParts* p = m->getPartsPtr(78);
+        if (p) {
+            p->scale.x = p->scale.y = p->scale.z = 0.0f;
+        }
+    }
 #endif
 }
 
@@ -372,10 +434,12 @@ void adaModelInit(u16 no, u16 type)
 #define ADA_HAND(n) ((n) + (pG->pl_costume == 1) + 2 * (pG->pl_costume == 3))
 #define ADA_ARC(n) ((n) + 2)
 #define ADA_TEX (pG->pl_costume == 3 ? PL_ARC(16) : PL_ARC(5))
+#define ADA_LEFT_38 (pG->pl_costume == 3 ? PL_ARC(21) : PL_ARC(18))  // PS2 0x198f4
 #else
 #define ADA_HAND(n) (n)
 #define ADA_ARC(n) (n)
 #define ADA_TEX PL_ARC(5)
+#define ADA_LEFT_38 PL_ARC(18)
 #endif
 
 // Ada: the weapon-less pose (wep34: knife?) hands and the weapon data motion.
@@ -421,7 +485,7 @@ void wep38Init(int no)
     cModel* wep = ssWepModel;
 
     m->addModel(ssModInfoMgr.create(WEP_ARC(wk, ADA_HAND(6)), ADA_TEX));
-    m->addModel(ssModInfoMgr.create(PL_ARC(18), ADA_TEX));
+    m->addModel(ssModInfoMgr.create(ADA_LEFT_38, ADA_TEX));
     wep->modelInit(WEP_ARC(wk, 5), WEP_ARC(wk, 4));
     SS_WEP_HANG(m, wep, 10, 22.0f, 0.0f, -5.0f, 1.0f);
     ssModelLight(wep);

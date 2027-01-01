@@ -103,8 +103,15 @@ const u32 addScoreTbl[10][10] = {
 const u32 defaultScoreTbl[10] = {300, 300, 5000, 300, 300, 7000, 300, 300, 10000, 0};
 
 // Stage init of the Mercenaries: clears the whole MercSysWork.
+#ifdef RE4_PSP
+extern "C" void re4_rnd_stir(u32 v);   // game/rnd.cpp
+extern "C" u32 glue_rnd_time(void);    // port/glue/io.c: the clock, 0 in a scripted test run
+#endif
 int MercSysInitStage()
 {
+#ifdef RE4_PSP
+    re4_rnd_stir(glue_rnd_time());   // the stages draw their start position right after this
+#endif
     MercSysWork* wk = &MercSysWk;
 
     if (wk == NULL) {

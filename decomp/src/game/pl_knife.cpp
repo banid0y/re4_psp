@@ -287,12 +287,23 @@ void hitCheck(cPlayer* pl, int i, u32 flag)
         len = 1200.0f;
         break;
     }
-    parts = pl->getPartsPtr(2);
-    p0.x = 0.0f;
+    int from = 2;
+    int tip = 9;
+    f32 ofs = 0.0f;
+#ifdef RE4_PSP
+    if (pG->pl_type == 2 && SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 158D58: Ada's reach, from the forearm
+        from = 9;
+        tip = 10;
+        ofs = 500.0f;
+        len = 900.0f;
+    }
+#endif
+    parts = pl->getPartsPtr(from);
+    p0.x = ofs;
     p0.y = 0.0f;
     p0.z = 0.0f;
     PSMTXMultVec(parts->mat, &p0, &p0);
-    parts = pl->getPartsPtr(9);
+    parts = pl->getPartsPtr(tip);
     p1.x = -len;
     p1.y = 0.0f;
     p1.z = 0.0f;
@@ -346,23 +357,31 @@ void knife_r3_fire10(cPlayer* pl)
     f32 st = 6.0f;   // unused: only order the constant pool (6.0, 10.0 before 3.0)
     f32 ed = 10.0f;
     f32 wh;
+    f32 late = 0.0f;
+    f32 last = 0.0f;
 
+#ifdef RE4_PSP
+    if (pG->pl_type == 2 && SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 159238: Ada's slash, frames 7..12, full damage on 8..10
+        late = 1.0f;
+        last = 2.0f;
+    }
+#endif
     if (MotionCheckCrossFrame(&pl->Motion, 3.0f)) {
         SndCall(1, 3, &pl->getPartsPtr(4)->world, 0, 0, 0);
     }
     pl->motionMove();
-    if (pl->Motion.Seq_frame >= 6.0f && pl->Motion.Seq_frame <= 10.0f) {
+    if (pl->Motion.Seq_frame >= 6.0f + late && pl->Motion.Seq_frame <= 10.0f + last) {
         u32 flag = 0;
 
-        if (!(pl->Motion.Seq_frame >= 7.0f && pl->Motion.Seq_frame <= 8.0f)) {
+        if (!(pl->Motion.Seq_frame >= 7.0f + late && pl->Motion.Seq_frame <= 8.0f + last)) {
             flag = 4;
         }
-        if (pl->Motion.Seq_frame > 5.7f && pl->Motion.Seq_frame < 6.3f) {
+        if (pl->Motion.Seq_frame > 5.7f + late && pl->Motion.Seq_frame < 6.3f + late) {
             flag |= 8;
         }
-        hitCheck(pl, (int) (pl->Motion.Seq_frame - 6.0f), flag);
+        hitCheck(pl, (int) (pl->Motion.Seq_frame - (6.0f + late)), flag);
     }
-    if (MotionCheckCrossFrame(&pl->Motion, 6.0f)) {
+    if (MotionCheckCrossFrame(&pl->Motion, 6.0f + late)) {
         Vec* pos = &pl->getPartsPtr(10)->world;
 
         if (GetWaterHeight(pos, &wh) && pos->y < wh + 100.0f) {

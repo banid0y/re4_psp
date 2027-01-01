@@ -288,6 +288,9 @@ int SubScreenOpen(int type, int flags)
 {
     SubScreenWork* wk = &SubScreenWk;
 
+#ifdef RE4_PSP
+    OSReport("sscrn: open %x attr %x, asked before %d, stop %08x\n", type, flags, StaFlagChk(pG, STA_SSCRN_REQUEST) != 0, pG->Stop_flg);
+#endif
     if (StaFlagChk(pG, STA_SSCRN_REQUEST)) {
         return 0;
     }

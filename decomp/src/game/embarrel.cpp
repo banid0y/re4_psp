@@ -957,10 +957,7 @@ void emBarrelRunDownCk(cEmBarrel* pEm)
         if (!e->isAlive()) {
             continue;
         }
-        if (e->id <= 0xF) {
-            continue;
-        }
-        if (e->id > 0x20) {
+        if (!IsGanado(e->id)) {
             continue;
         }
         if (e->hp <= 0) {

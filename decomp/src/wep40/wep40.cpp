@@ -144,6 +144,11 @@ void cObjHkSniper::setMotion(cPlayer* pl)
     WEP_MOT(pl, 0x3A, 0x3B);
     WEP_MOT(pl, 0x41, 0x3C);
     WEP_MOT(pl, 0x42, 0x3D);
+#ifdef RE4_PSP   // the hand in the Separate Ways costume (PS2)
+    if (pG->pl_costume == 3) {
+        pl->Body->initWepHand((u32) WEP_ARC_PTR(0x3F));
+    } else
+#endif
     pl->Body->initWepHand((u32) WEP_ARC_PTR(0xD));
     pl->setRightHand(1);
     pl->setLeftHand(2);

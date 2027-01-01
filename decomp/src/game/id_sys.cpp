@@ -38,6 +38,28 @@ struct IdBlend2 {
 // Bit tables indexed by table type (ck / disp).
 static inline int IdBitChk(u32* tbl, u8 n) { return FlagChkVar(tbl, (u32) n) ? 1 : 0; }
 #define ID_UNIT(i) ((ID_UNIT*) ((i) * sizeof(ID_UNIT) + (u32) m_IdUnit))
+#ifdef RE4_PSP
+// IDSystem::unitPtr's kept answers
+struct IdPtrCache {
+    u32 gen;
+    IDSystem* owner;
+    u16 index;
+    u8 markNo, classNo;
+};
+static IdPtrCache s_id_cache[256];
+static u32 s_id_gen = 1;   // + 1: every answer dropped (all units freed)
+static void id_cache_drop(u8 markNo, u8 classNo)
+{
+    IdPtrCache* e = &s_id_cache[(markNo ^ (classNo * 37)) & 255];
+    if (e->markNo == markNo && e->classNo == classNo) {
+        e->owner = 0;
+    }
+}
+static u32 s_id_checked, s_id_asked, s_id_kept;
+static int s_id_check = -1;
+extern "C" int glue_switch_present(const char* name);
+extern "C" void glue_log(const char* fmt, ...);
+#endif
 
 // Allocates the pool of n IdUnits (memory group 13) and clears it.
 void IDSystem::gameInit(int maxId)
@@ -63,6 +85,9 @@ void IDSystem::roomInit()
     for (i = 0; i < m_maxId; i++) {
         memclr_asm(&m_IdUnit[i], sizeof(ID_UNIT));
         m_IdUnit[i].be_flag = 0xFF;
+#ifdef RE4_PSP
+        s_id_gen++;
+#endif
     }
     memclr_asm(m_disp_off, sizeof(m_disp_off));
     memclr_asm(m_set_flag, sizeof(m_set_flag));
@@ -129,6 +154,9 @@ ID_UNIT* IDSystem::unitPull()
         if (u->be_flag == 0xFF) {
             memclr_asm(u, sizeof(ID_UNIT));
             u->be_flag = 0xD;
+#ifdef RE4_PSP
+            id_cache_drop(0, 0);   // cleared: it answers to mark 0 of class 0 until it is named
+#endif
             u->u0 = 0.0f;
             u->u1 = 1.0f;
             u->v0 = 0.0f;
@@ -173,8 +201,53 @@ ID_UNIT* IDSystem::unitPtr(u8 markNo, ID_CLASS classNo)
     int i;
     ID_UNIT* u = m_IdUnit;
 
+#ifdef RE4_PSP
+    // the last answers: the item screen asks about 600 times a frame and each search walks up to 128 units of 312
+    // bytes (10 % of the CPU there, sampled on a PSP Go, 2026-12-31). A kept answer is checked against its unit, and
+    // it is still the first match: a unit can only come to answer to the same mark and class where id_cache_drop
+    // is called (named in set, cleared in unitPull, back from 0xFF) and that drops the answer.
+    IdPtrCache* e = &s_id_cache[(markNo ^ ((u8) classNo * 37)) & 255];
+    if (!(++s_id_asked % 50000) && s_id_check > 0) {
+        glue_log("id: %u searches asked, %u answered from the kept ones\n", s_id_asked, s_id_kept);
+    }
+    if (e->gen == s_id_gen && e->owner == this && e->markNo == markNo && e->classNo == (u8) classNo) {
+        u = &m_IdUnit[e->index];
+        if (u->be_flag != 0xFF && markNo == u->markNo && (u8) classNo == u->classNo) {
+            s_id_kept++;
+            if (s_id_check < 0) {   // idcheck.txt: every kept answer against the search, for test runs
+                s_id_check = glue_switch_present("idcheck.txt");
+            }
+            if (s_id_check) {
+                ID_UNIT* q = m_IdUnit;
+                for (i = 0; i < m_maxId; i++, q++) {
+                    if (q->be_flag != 0xFF && markNo == q->markNo && (u8) classNo == q->classNo) {
+                        break;
+                    }
+                }
+                s_id_checked++;
+                if (q != u) {
+                    glue_log("id: KEPT ANSWER WRONG mark %02x class %02x: %d, the search says %d\n", markNo, (u8) classNo,
+                             (int) e->index, i);
+                    return q;
+                }
+                if (!(s_id_checked % 20000)) {
+                    glue_log("id: %u kept answers checked\n", s_id_checked);
+                }
+            }
+            return u;
+        }
+        u = m_IdUnit;
+    }
+#endif
     for (i = 0; i < m_maxId; i++, u++) {
         if (u->be_flag != 0xFF && markNo == u->markNo && (u8) classNo == u->classNo) {
+#ifdef RE4_PSP
+            e->gen = s_id_gen;
+            e->owner = this;
+            e->markNo = markNo;
+            e->classNo = (u8) classNo;
+            e->index = (u16) i;
+#endif
             return u;
         }
     }
@@ -324,6 +397,9 @@ void IDSystem::set(ID_FILE_HEADER* data, u8 markNo, ID_CLASS classNo, u8 otType,
                         }
                     }
                     u->classNo = classNo;
+#ifdef RE4_PSP
+                    id_cache_drop(u->markNo, (u8) classNo);
+#endif
                     u->otType = otType;
                     u->otNo = otNo;
                     if (p1->level > m_levelMax) {
@@ -432,6 +508,9 @@ void IDSystem::set(ID_FILE_HEADER* data, u8 markNo, ID_CLASS classNo, u8 otType,
                         }
                     }
                     u->classNo = classNo;
+#ifdef RE4_PSP
+                    id_cache_drop(u->markNo, (u8) classNo);
+#endif
                     u->otType = otType;
                     u->otNo = otNo;
                     if (p2->level > m_levelMax) {
@@ -597,6 +676,11 @@ void IDSystem::setTime(ID_UNIT* pParent, s16 time)
             setTime(c, time);
         }
     }
+#ifdef RE4_PSP
+    if (pParent == 0) {   // the mission card's skip (PS2 SceMissionStart) asks for every root unit; address 0 is RAM there
+        return;
+    }
+#endif
     pParent->timer[3] = time;
     pParent->timer[2] = time;
     pParent->timer[1] = time;
@@ -1153,6 +1237,9 @@ void IDSystem::unitTrans(ID_UNIT* pIdUnit)
 void IdGeneralTrans(ID_UNIT* u)
 {
     u->be_flag &= ~0x10;
+#ifdef RE4_PSP
+    id_cache_drop(u->markNo, u->classNo);   // 0xFF (free) may have become a unit again
+#endif
     if (u->texId == 0xFF) {
         return;
     }

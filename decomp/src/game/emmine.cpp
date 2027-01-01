@@ -32,6 +32,16 @@ struct EMMINE_FALLWK {
 };
 
 
+// Type 3 (PSP port, from the PS2's Separate Ways): the explosive bolt of Ada's bowgun. It flies like the arrow (type
+// 2) and explodes where it hits.
+#ifdef RE4_PSP
+#define IS_ARROW(em) ((em)->type == 2 || (em)->type == 3)
+#define IS_BOLT(em) ((em)->type == 3)
+#else
+#define IS_ARROW(em) ((em)->type == 2)
+#define IS_BOLT(em) 0
+#endif
+
 typedef void (*EmMineFunc)(cEmMine*);
 
 EmMineFunc EmMine_R0_move_tbl[4] = {
@@ -79,7 +89,7 @@ cEmMine* SetMine(void* bin, void* tpl, Vec* pos, Vec* spd, int type)
     }
     w->Lv = pG->weapon_lv_power;
     em->type = type;
-    if (w->Lv > 2) {
+    if (w->Lv > 2 && !IS_BOLT(em)) {
         em->type = 1;
     }
     YarareInit(em, 0.0f, 0.0f, -100.0f, 300.0f, 10.0f, 1, YAT_FLAG_ON);
@@ -142,7 +152,10 @@ cEmMine* SetMine(void* bin, void* tpl, Vec* pos, Vec* spd, int type)
             emMineSearchEm(em, 1);
         }
     }
-    if (type == 2) {
+#ifdef RE4_PSP
+    w->Bomb_info = 0;
+#endif
+    if (type == 2 || IS_BOLT(em)) {
         em->hp = 0;
         em->r_no_0 = 1;
         em->r_no_1 = 1;
@@ -387,6 +400,28 @@ void emMine_R1_Shot(cEmMine* pEm)
     }
 }
 
+// The bolt's explosion effect on this surface is the rocket's.
+static inline void boltEffInfo(cEmMine* pEm, AtEffInfo* info)
+{
+#ifdef RE4_PSP
+    FREE_EMMINE* w = EMMINE_WK(pEm);
+
+    w->Bomb_info |= 1;
+    w->Bomb_eff = (u8) info->eff0D[0];
+    w->Bomb_est = (u8) info->eff0D[1];
+#endif
+}
+
+// Water and the like: the arrow is gone, the bolt explodes.
+static inline void arrowEnd(cEmMine* pEm)
+{
+    if (IS_BOLT(pEm)) {
+        pEm->setBomb();
+    } else {
+        pEm->setLost();
+    }
+}
+
 // Rno1 == 1: the arrow in flight (trail est 0x4C, lost after 210 frames): same hit handling as
 // the mine but it sticks silently and never explodes.
 void emMine_R1_ShotArrow(cEmMine* pEm)
@@ -415,6 +450,9 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
     }
     PSVECAdd(&pEm->pos, &w->Spd, &pEm->pos);
     if (emMineHitCk(pEm) != 0) {
+        if (IS_BOLT(pEm)) {
+            pEm->setBomb();
+        }
         goto DELETE_EFFECT;
     }
     {
@@ -422,6 +460,10 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
         attr = EatMgr.hitCheck(&pEm->pos_old, &pEm->pos, &hit, &w->Norm, 0, 0x404000);
         if (attr) {
             if (attr & 0x40) {
+                if (IS_BOLT(pEm)) {
+                    pEm->setBomb();
+                    return;
+                }
                 pEm->setFall();
                 return;
             }
@@ -434,6 +476,9 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
                 }
                 w->Bomb_eff = (u8) info->eff6[0];
                 w->Bomb_est = (u8) info->eff6[1];
+                if (IS_BOLT(pEm)) {
+                    boltEffInfo(pEm, info);
+                }
                 if (info->flag & 1) {
                     w->Bomb_seid = 1;
                     w->Norm_ck = 0;
@@ -442,12 +487,16 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
                     EffectEspDelete(0, w->EffKindId, pEm, 0);
                     EffectEspgenDelete(0, w->EffKindId, pEm);
                     EffectEfmDelete(0, w->EffKindId, pEm);
-                    pEm->setLost();
+                    arrowEnd(pEm);
                     return;
                 }
                 w->Bomb_seid = 1;
                 w->Bomb_seno = 0x14;
                 SndCall(1, 0x50, &pEm->pos, 0, 0, pEm);
+                if (IS_BOLT(pEm)) {
+                    pEm->setBomb();
+                    return;
+                }
                 pEm->r_no_0 = 1;
                 pEm->r_no_1 = 2;
                 pEm->r_no_2 = 0;
@@ -463,6 +512,9 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
                     EstSet(0, -1, &pEm->pos, 0, wi->eff0[0], (u8) wi->eff0[1], 0, ESP_CORE_KIND_NONE, 0, 0);
                     w->Bomb_eff = (u8) wi->eff6[0];
                     w->Bomb_est = (u8) wi->eff6[1];
+                    if (IS_BOLT(pEm)) {
+                        boltEffInfo(pEm, wi);
+                    }
                     SndCall(5, 0x24, &pEm->pos, 0, 0, pEm);
                     AddWaterPower(pEm->pos, 0.5f);
                 } else {
@@ -479,7 +531,7 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
                 EffectEspDelete(0, w->EffKindId, pEm, 0);
                 EffectEspgenDelete(0, w->EffKindId, pEm);
                 EffectEfmDelete(0, w->EffKindId, pEm);
-                pEm->setLost();
+                arrowEnd(pEm);
                 return;
             }
             w->Bomb_est = 0x36;
@@ -491,6 +543,9 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
             pEm->r_no_2 = 0;
             pEm->r_no_3 = 0;
             SndCall(1, 0x50, &pEm->pos, 0, 0, pEm);
+            if (IS_BOLT(pEm)) {
+                pEm->setBomb();
+            }
             EffectEspDelete(0, w->EffKindId, pEm, 0); // tail written out, see emMine_R1_Shot
             EffectEspgenDelete(0, w->EffKindId, pEm);
             EffectEfmDelete(0, w->EffKindId, pEm);
@@ -508,6 +563,9 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
                 EstSet(0, -1, &pEm->pos, 0, wi->eff0[0], (u8) wi->eff0[1], 0, ESP_CORE_KIND_NONE, 0, 0);
                 w->Bomb_eff = (u8) wi->eff6[0];
                 w->Bomb_est = (u8) wi->eff6[1];
+                if (IS_BOLT(pEm)) {
+                    boltEffInfo(pEm, wi);
+                }
                 SndCall(5, 0x24, &pEm->pos, 0, 0, pEm);
                 AddWaterPower(pEm->pos, 0.5f);
             } else {
@@ -524,7 +582,7 @@ void emMine_R1_ShotArrow(cEmMine* pEm)
             EffectEspDelete(0, w->EffKindId, pEm, 0);
             EffectEspgenDelete(0, w->EffKindId, pEm);
             EffectEfmDelete(0, w->EffKindId, pEm);
-            pEm->setLost();
+            arrowEnd(pEm);
             return;
         }
         PSVECSubtract(&pEm->pos, &pEm->pos_old, &d);
@@ -685,7 +743,7 @@ void emMine_R1_Set(cEmMine* pEm)
 
     switch (pEm->r_no_2) {
     case 0:
-        if (pEm->type == 2) {
+        if (IS_ARROW(pEm)) {
             pEm->hp = 0;
         } else {
             pEm->hp = 1;
@@ -696,7 +754,7 @@ void emMine_R1_Set(cEmMine* pEm)
         pEm->r_no_2++;
         break;
     case 1:
-        if (pEm->type != 2 && w->Timer != 0) {
+        if (!IS_ARROW(pEm) && w->Timer != 0) {
             w->Timer--;
             if (w->Timer == 0) {
                 Vec p;
@@ -717,7 +775,7 @@ void emMine_R1_Set(cEmMine* pEm)
         if (w->Bomb_wait != 0) {
             w->Bomb_wait--;
         } else {
-            if (pEm->type == 2) {
+            if (IS_ARROW(pEm)) {
                 pEm->setFall();
             } else {
                 pEm->setBomb();
@@ -740,7 +798,7 @@ void emMine_R1_SetWater(cEmMine* pEm)
 
     switch (pEm->r_no_2) {
     case 0:
-        if (pEm->type == 2) {
+        if (IS_ARROW(pEm)) {
             pEm->hp = 0;
         } else {
             pEm->hp = 1;
@@ -781,7 +839,7 @@ void emMine_R1_Parent(cEmMine* pEm)
     }
     switch (pEm->r_no_2) {
     case 0:
-        if (pEm->type == 2) {
+        if (IS_ARROW(pEm)) {
             pEm->hp = 0;
         } else {
             pEm->hp = 1;
@@ -792,7 +850,7 @@ void emMine_R1_Parent(cEmMine* pEm)
         pEm->r_no_2++;
         break;
     case 1:
-        if (w->Timer != 0 && pEm->type != 2) {
+        if (w->Timer != 0 && !IS_ARROW(pEm)) {
             w->Timer--;
             if (w->Timer == 0) {
                 Vec p;
@@ -814,7 +872,7 @@ void emMine_R1_Parent(cEmMine* pEm)
             w->Bomb_wait = 0;
         }
         if (w->Bomb_wait == 0) {
-            if (pEm->type != 2) {
+            if (!IS_ARROW(pEm)) {
                 pEm->setBomb();
                 return;
             }
@@ -829,7 +887,7 @@ void emMine_R1_Parent(cEmMine* pEm)
     ScaleMatrix(pEm->mat, &pEm->scale);
     if (parent) {
         if (parent->hp <= 0) {
-            if (pEm->type != 2) {
+            if (!IS_ARROW(pEm)) {
                 pEm->setBomb();
                 return;
             }
@@ -930,7 +988,7 @@ void emMine_R1_BombWait2(cEmMine* pEm)
         w->Timer = 2;
         pEm->r_no_2++;
     case 1:
-        if (w->Timer) {
+        if (w->Timer && !IS_BOLT(pEm)) {
             w->Timer--;
             break;
         }
@@ -949,6 +1007,9 @@ void emMine_R1_BombWait2(cEmMine* pEm)
         default:
             r = 6000.0f;
             break;
+        }
+        if (IS_BOLT(pEm)) {
+            r = 4000.0f;
         }
         PlWepHitCheck2(0, &p, &p, 0x13, 0, r);
         pEm->setLost();
@@ -1139,6 +1200,36 @@ void cEmMine::setLost()
     r_no_3 = 0;
 }
 
+#ifdef RE4_PSP
+// The bolt's own explosion where the surface gave none: on the ground 0x70 (camera within 2 m) or 0x71; else 0x72, on a
+// wall half a metre out of it.
+static void boltSelectEst(cEmMine* pEm)
+{
+    FREE_EMMINE* w = EMMINE_WK(pEm);
+    u8 est = 0x72;
+
+    if (w->Bomb_info & 1) {
+        return;
+    }
+    if (w->Norm_ck) {
+        if (w->Norm.y > 0.98f) {
+            Vec d;
+
+            PSVECSubtract(&pG->Camera.param.Campos, &pEm->getPartsPtr(0)->world, &d);
+            est = d.x * d.x + d.y * d.y + d.z * d.z < 4000000.0f ? 0x70 : 0x71;
+        } else {
+            Vec v;
+
+            PSVECScale(&w->Norm, &v, 500.0f);
+            PSVECAdd(&pEm->pos, &v, &pEm->pos);
+            TransMatrix(pEm->mat, &pEm->pos);
+        }
+    }
+    w->Bomb_eff = 0;
+    w->Bomb_est = est;
+}
+#endif
+
 // Detonates: a mine stuck to a surface first goes through BombWait (Rno1 5); otherwise spawns
 // the explosion est / SE at the nose, splashes water, deletes the trail, flags the explosion
 // (Status_flg[0] 0x800000, Status_flg[1] 0x20000000) and stores the blast position as the noise
@@ -1151,6 +1242,12 @@ void cEmMine::setBomb()
 
     hp = 0;
     hit = w->Norm_ck;
+#ifdef RE4_PSP
+    if (IS_BOLT(this)) {
+        boltSelectEst(this);
+        hit = 0;
+    }
+#endif
     if (hit) {
         r_no_0 = 1;
         r_no_1 = 5;
@@ -1166,6 +1263,11 @@ void cEmMine::setBomb()
     pos.y = mat[1][3];
     pos.z = mat[2][3];
     EstSet(0, -1, &pos, 0, w->Bomb_eff, w->Bomb_est, 0, ESP_CORE_KIND_NONE, 0, 0);
+#ifdef RE4_PSP
+    if (IS_BOLT(this) && w->Bomb_eff == 0 && w->Bomb_est == 0x15) {
+        EstSet(0, -1, &pos, 0, EFF_CORE, 0x28, 0, ESP_CORE_KIND_NONE, 0, 0);
+    }
+#endif
     SndCall(w->Bomb_seid, w->Bomb_seno, &p, 0, 0, this);
     AddWaterPower(pos, 1.0f);
     EffectEspDelete(0, w->EffKindId, this, 0);
@@ -1234,13 +1336,15 @@ int emMineHitCk(cEmMine* pEm)
     f32 len;
 
     type = 0xE;
-    if (pEm->type == 2) {
+    if (IS_ARROW(pEm)) {
         type = 0x1C;
     }
     if (GetWepTargetList2(&pEm->pos_old, &pEm->pos, &list, 1, &hit, &nrm, &attr, type, 0) != 0) {
         hitEm = list.pEm;
         part = list.pAt;
-        hitEm->dmg.set(0, 2, type, &pEm->pos_old, part->len, part);
+        if (!IS_BOLT(pEm)) {   // the blast does the bolt's damage
+            hitEm->dmg.set(0, 2, type, &pEm->pos_old, part->len, part);
+        }
         if (part->flag & YAT_FLAG_DMPOS) {
             partsNo = 0;
             if (part->parts_no != 0) {
@@ -1306,7 +1410,7 @@ int emMineHitCk(cEmMine* pEm)
         pEm->scale.z = 2.0f;
         switch (hitEm->id) {
         default:
-            if (pEm->type == 2) {
+            if (IS_ARROW(pEm)) {
                 SndCall(1, 0x54, &pEm->pos, 0, 0, pEm);
             }
             break;

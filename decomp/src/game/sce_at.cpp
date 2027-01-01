@@ -236,7 +236,14 @@ void sceAtDebugDisp();
 void sceAtItemFindCheck();
 static void sceAtDataLoopInit();
 
+#ifdef RE4_PSP
+static int sceAtFunc_adaWire(SCE_AT_DATA* w, cModel* m);
+#define SCEAT_FUNC_MAX 0x15
+static SceAtFuncTbl sceAtFunc_tbl[22] = {
+#else
+#define SCEAT_FUNC_MAX 0x14
 static SceAtFuncTbl sceAtFunc_tbl[21] = {
+#endif
     {sceAtFunc_normal, 0},      // 0x00
     {sceAtFunc_door, 1},        // 0x01
     {sceAtFunc_exec, 0},        // 0x02
@@ -258,6 +265,9 @@ static SceAtFuncTbl sceAtFunc_tbl[21] = {
     {sceAtFunc_hide, 0},        // 0x12
     {sceAtFunc_pos_jump, 0},    // 0x13
     {sceAtFunc_normal, 0},      // 0x14  item parent
+#ifdef RE4_PSP
+    {sceAtFunc_adaWire, 0},     // 0x15  Ada's grapple points (Separate Ways)
+#endif
 };
 
 // Room start: resets the area system (ordering table, hit / exec flags, reservations) and links the
@@ -593,8 +603,8 @@ int sceAtCheck_main(cEm* em, int target_type)
                 break;
             }
 #ifdef RE4_PSP
-            if (ft > 0x14) {
-                continue;  // PS2 data has type 21 (Ada's grapple points, Separate Ways): no handler in this code
+            if (ft > SCEAT_FUNC_MAX) {
+                continue;
             }
 #endif
             ActBtn.set(kind, w->priority, (void*) sceAtFunc_tbl[ft].func, w, c, DISP_A_NORMAL, ACT_FUNC_SCE_AT, (void*) em);
@@ -605,7 +615,7 @@ int sceAtCheck_main(cEm* em, int target_type)
                 continue;
             }
         }
-        if (ft > 0x14) {
+        if (ft > SCEAT_FUNC_MAX) {
             continue;
         }
         if (hit != 0 && sceAtFunc_tbl[ft].exclusive != 0) {
@@ -786,7 +796,11 @@ void sceInLock(SCE_AT_DATA* w)
         while (cMes.GetMesStatus(0) & 1) {
             TaskSleep(1);
         }
+#ifdef RE4_PSP
+        *re4_key_word(w->door.key_flg) |= 0x80000000 >> (w->door.key_flg & 31);
+#else
         FlagOn(doorUnlock(), w->door.key_flg);
+#endif
         break;
     }
     SceAtStopSemiautoCheck();
@@ -813,6 +827,11 @@ int CheckAshleyActive()
 // Scenario_flg[0] 0x80 is not set) but cannot follow.
 int CheckDoorJumpWithAshley()
 {
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 267424
+        return 1;
+    }
+#endif
     if (pSUB != 0 && !ScfFlagChk(pG, SCF_NO_ASHLEY_DIST_CK)) {
         if (CheckAshleyActive() == 0) {
             return 0;
@@ -840,7 +859,11 @@ int sceAtFunc_door(SCE_AT_DATA* w, cModel* pModel)
     KeyStop(0xEFCF0000);
     pG->Stop_flg = -1;
     lt = w->door.key_id;
+#ifdef RE4_PSP
+    if (lt != 0 && !(*re4_key_word(w->door.key_flg) & (0x80000000 >> (w->door.key_flg & 31)))) {
+#else
     if (lt != 0 && !(doorUnlock()[w->door.key_flg >> 5] & (0x80000000 >> (w->door.key_flg & 31)))) {
+#endif
         switch (lt) {
         case 1:
         case 2:
@@ -1425,6 +1448,13 @@ void sceAtGetItem_NoModel(SCE_AT_ITEM* w)
         SubScreenWk.get_item_id = it->item_id;
         sub_screen_open = put;
         SubScreenWk.get_item_num = put;
+#ifdef RE4_PSP
+        // the file page is up to the end: SceUpCutEnd below gives the game's Stop_flg back, and the enemies then ran on
+        // the memory the sub screen lies in (the mission papers of Separate Ways have no model; r512)
+        while (SubScreenWk.close_flag == 0) {
+            SceSleep(1);
+        }
+#endif
         break;
     }
     sub_screen_open = 0;
@@ -1905,7 +1935,7 @@ int sceAtCheckLadderUp(SCE_AT_DATA_LADDER* ladder, cModel* pEm)
     for (i = 0; i < EmMgr.getArrayNum(); i++) {
         cEm* em = EmMgr.fastAt(i);
 
-        if (em->id <= 0x20 && pEm != em) {
+        if ((em->id <= 0x20 || IsGanado(em->id)) && pEm != em) {
             if (AreaHitCheck(&area, &em->pos) == 1) {
                 return 0;
             }
@@ -2065,6 +2095,48 @@ int sceAtFunc_pos_jump(SCE_AT_DATA* w, cModel* pModel)
     CamCtrl.m_QuasiFPS.setPlayerLocation(pPL->mat, pPL->pFloor_norm);
     return 0;
 }
+
+#ifdef RE4_PSP
+void SceAdaHookShot(void* at_data);   // st5_ps2.cpp
+
+// Type 0x15 handler (PS2 26a118): Ada shoots the wire and flies.
+static int sceAtFunc_adaWire(SCE_AT_DATA* w, cModel* m)
+{
+    SceExec(0x12, (TaskFunc) SceAdaHookShot, w, 0, SCE_PRIO_2, 0);
+    return 0;
+}
+
+// PS2 26bdc0: removes every item an enemy dropped (ctrl_flag bit 5: with a disappear timer), model included.
+void SceAtItemEmItemDelete()
+{
+    SCE_AT_DATA* w = sceAtGetOtAddr(sceAtSetOtStart());
+
+    while (w != 0) {
+        SCE_AT_DATA* next = sceAtGetOtAddr(w);
+        SCE_AT_DATA_ITEM* it = &((SCE_AT_ITEM*) w)->item;
+
+        if ((w->be_flg & 1) && w->id == SCEAT_ID_ITEM && (it->ctrl_flag & 0x20)) {
+            sceAtItemEffDelete(it);
+            it->ctrl_flag &= ~0x20;
+            SceAtSetEnable(w->no, 0);
+            if (it->pModel != 0) {
+                if (it->pModel->kindid == 0) {
+                    EmMgr.destroy((cEm*) it->pModel);
+                    it->pModel = 0;
+                } else if (it->pModel->kindid == 1) {
+                    ObjMgr.destroy((cObj*) it->pModel);
+                    it->pModel = 0;
+                }
+            }
+            if (w->be_flg & 4) {
+                DelPrim(&pS->ot[15], (u32*) w);
+                Mem_free(w);
+            }
+        }
+        w = next;
+    }
+}
+#endif
 
 // Marks a pending action-key release (pS->stop bit31): the held key must be released before the
 // next held-trigger area fires.
@@ -4077,8 +4149,17 @@ void sceAtSetItem(SCE_AT_ITEM* w)
         break;
     }
     case 2:
+#if RE4_PSP
+        r = getRoomEtcBreak(w->waiting_no, &em, 1);
+        if (r != 0 && SysFlagChk(pG, SYS_SEPARATE_WAYS) && it->eff_type >= 3 && it->eff_type <= 6) {   // PS2 26E1DC: the plain glow
+            it->eff_type = 2;
+        }
+        if (r == 0) {
+            ok = 0;
+#else
         if (getRoomEtcBreak(w->waiting_no, &em, 1) == 0) {
             ok = 0;
+#endif
 #if RE4_PSP
         } else if (u16* f = GetEtcFlgPtr(w->waiting_no, pG->room_id); f == 0 || bitOff(*f)) {   // r334 has no save record (bus error)
 #else

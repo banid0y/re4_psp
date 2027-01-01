@@ -62,6 +62,21 @@ int checkEmListNo(u16 room_no)
     if (flags & 0x80000000) {
         return 8;
     }
+#ifdef RE4_PSP
+    // Separate Ways (PS2 0x276B80): one list per chapter, omake03..07, then omake08 from room 51f on and in stage 6.
+    // PS2 numbers 13..18 index a 19-row Em_flg; ours has 12 rows, so the mode reuses 0..5 (the main game never shares a save with it)
+    if (stage == 5) {
+        if (room_no < 0x504) return 0;
+        if (room_no < 0x50c) return 1;
+        if (room_no < 0x511) return 2;
+        if (room_no < 0x518) return 3;
+        if (room_no < 0x51f) return 4;
+        return 5;
+    }
+    if (stage == 6) {
+        return 5;
+    }
+#endif
     if (flags & 0x40000000) {
         switch (room_no) {
         default:
@@ -133,10 +148,13 @@ int checkEmListNo(u16 room_no)
     return -1;
 }
 
-static const char* emlist_name[11] = {
+static const char* emlist_name[] = {
     "etc/emleon00.esl", "etc/emleon01.esl", "etc/emleon02.esl", "etc/emleon03.esl",
     "etc/emleon04.esl", "etc/emleon05.esl", "etc/emleon06.esl", "etc/emleon07.esl",
     "etc/omake00.esl",  "etc/omake01.esl",  "etc/omake02.esl",
+#ifdef RE4_PSP
+    "etc/omake03.esl",  "etc/omake04.esl",  "etc/omake05.esl",  "etc/omake06.esl",  "etc/omake07.esl",  "etc/omake08.esl",
+#endif
 };
 
 static const char* emlist_dbg_name[11] = {
@@ -148,7 +166,14 @@ const char* getEmListName(u32 no)
 {
     const char* name;
 
+#ifdef RE4_PSP
+    if (no <= 5 && pG->room_id >> 8 >= 5) {
+        no += 11;
+    }
+    if (no <= 16) {
+#else
     if (no <= 10) {
+#endif
         name = emlist_name[no];
     } else {
         name = "...no string";
@@ -247,6 +272,13 @@ void readEmList(int proc)
         if (result == 0) {
             memclr_asm(pG->Em_list, 0x2000);
         }
+#ifdef RE4_PSP
+        for (int i = 0; i < 256; i++) {   // PS2 enemy numbers 40..4E -> ours (em.h SW_EM)
+            if (pG->Em_list[i].id >= 0x40 && pG->Em_list[i].id <= 0x4E) {
+                pG->Em_list[i].id += 0x30;
+            }
+        }
+#endif
     }
 }
 

@@ -119,11 +119,13 @@ typedef struct {
     u32 room, rsf;
 } PadEvt;
 void re4_test_teleport(float x, float y, float z, float ry);
+unsigned re4_crawl(unsigned read_no); /* port/src/psp/crawl.cpp (test) */
 u32 re4_scene_test(u32 read_no); /* scenetest.txt: port/src/psp/scene_test.cpp */
 u32 re4_test_walk(u32 read_no);  /* the stick and buttons of a route.txt run */
 void re4_test_room(unsigned room, float x, float y, float z, float ry, unsigned rsf);
 void re4_test_save(void);
 void re4_test_aim(void);
+void re4_test_shop(unsigned money);
 void re4_test_pose(unsigned read_no);
 void re4_test_goitem(void);
 void re4_test_arm(unsigned item, unsigned part);
@@ -136,6 +138,17 @@ u32 glue_quit_frame; /* QUIT (gx.c swap_now) */
 int glue_shot_user;  /* SELECT + Circle: gx.c swap_now writes shot_rNNN_NN.png */
 u32 glue_shot_req;   /* gx.c swap_now writes the finished frame */
 int glue_pad_scripted(void) { return npad_evt > 0; }
+/* for the game's random numbers (game/mercenaries.cpp): the clock, 0 in a scripted test run (those stay repeatable) */
+u32 glue_rnd_time(void)
+{
+    u32 t = npad_evt > 0 ? 0 : sceKernelGetSystemTimeLow();
+    char v[16] = {0};
+    if (glue_switch_text("rndtime.txt", v, sizeof v)) { /* test: this number (hex) in place of the clock */
+        t = strtoul(v, 0, 16);
+    }
+    glue_log("rnd: stirred with %08x\n", t);
+    return t;
+}
 int glue_stats;
 static void stats_switch(int scripted)
 {
@@ -216,6 +229,16 @@ static void pad_script_load(void)
             e->b = 0x20000000u;
             continue;
         }
+        /* "<read no> SHOP [money]": stand in front of the room's Merchant, with that many pesetas (test) */
+        unsigned money = 0;
+        if (sscanf(line, "%u %63s %u", &at, btn, &money) >= 2 && !strcmp(btn, "SHOP")) {
+            PadEvt *e = &pad_evt[npad_evt++];
+            e->at = at;
+            e->hold = 1;
+            e->b = 0x30000000u;
+            e->room = money;
+            continue;
+        }
         /* "<read no> GOITEM": stand on the last dropped item (test) */
         if (sscanf(line, "%u %63s", &at, btn) == 2 && !strcmp(btn, "GOITEM")) {
             PadEvt *e = &pad_evt[npad_evt++];
@@ -284,6 +307,19 @@ static void pad_script_load(void)
 }
 
 static u8 debug_menu_combo; /* pad reads it stays valid */
+static u8 room_menu_combo, room_menu_open, samp_start;
+static u16 room_menu_buttons;
+int glue_room_menu_combo(void)
+{
+    int pressed = room_menu_combo;
+    room_menu_combo = 0;
+    return pressed;
+}
+unsigned glue_room_menu_pad(int open)
+{
+    room_menu_open = (u8)open;
+    return room_menu_buttons;
+}
 /* SELECT + L + R was pressed (once per press): ss_pzzl.cpp, ss_item.cpp */
 int glue_debug_menu_combo(void)
 {
@@ -355,6 +391,10 @@ u32 PADRead(PADStatus *st)
                 if (pad_reads == pad_evt[k].at) {
                     re4_test_goitem();
                 }
+            } else if (pad_evt[k].b == 0x30000000u) {
+                if (pad_reads == pad_evt[k].at) {
+                    re4_test_shop(pad_evt[k].room);
+                }
             } else if (pad_evt[k].b == 0x20000000u) {
                 if (pad_reads == pad_evt[k].at) {
                     re4_test_aim();
@@ -385,6 +425,7 @@ u32 PADRead(PADStatus *st)
     }
     sb |= re4_test_walk(pad_reads);
     sb |= re4_scene_test(pad_reads);
+    sb |= re4_crawl(pad_reads);
     b |= (u16)sb;
     st[0].triggerLeft = sb & GC_L ? 255 : st[0].triggerLeft;
     st[0].triggerRight = sb & GC_R ? 255 : st[0].triggerRight;
@@ -414,28 +455,48 @@ u32 PADRead(PADStatus *st)
         if (b & GC_Z) {
             if ((b & GC_X) && !combo) {
                 combo = glue_shot_user = 1;
+            } else if ((b & GC_Y) && !combo) {
+                combo = 1;
+                samp_start = 1; /* SELECT + Triangle: 10 s of CPU samples (samp.c) */
+            } else if ((b & GC_START) && !combo) {
+                combo = 1;
+                room_menu_combo = 1; /* SELECT + START: the room menu (src/psp/room_menu.cpp) */
             } else if (lr == (GC_L | GC_R) && !combo) {
                 combo = 1;
                 debug_menu_combo = 2;
             }
             sel = 1;
-            b &= ~(GC_Z | GC_X);
+            b &= ~(GC_Z | GC_X | GC_Y | GC_START);
         } else {
             if (sel && !combo) {
                 pulse = 2;
             }
             sel = 0;
-            if (!(b & GC_X)) {
+            if (!(b & (GC_X | GC_Y | GC_START))) {
                 combo = 0;
             }
             if (combo) {
-                b &= ~GC_X; /* Circle still held after SELECT */
+                b &= ~(GC_X | GC_Y | GC_START); /* Circle / Triangle / START still held after SELECT */
             }
             if (pulse) {
                 pulse--;
                 b |= GC_Z;
             }
         }
+    }
+    {
+        void glue_exit_poll(void); /* psp_main.c: HOME -> Exit, done here between two frames */
+        glue_exit_poll();
+    }
+    {
+        void glue_samp_poll(int start);
+        glue_samp_poll(samp_start);
+        samp_start = 0;
+    }
+    if (room_menu_open) { /* the room menu reads the buttons; the game sees none */
+        room_menu_buttons = b;
+        b = 0;
+        st[0].triggerLeft = st[0].triggerRight = 0;
     }
     st[0].button = b;
     int x = (int)d.Lx - 128, y = 127 - (int)d.Ly;

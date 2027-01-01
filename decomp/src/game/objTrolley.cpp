@@ -760,7 +760,7 @@ void objTrolleyFallEM(cObjTrolley* pObj)
     for (i = 0; i < EmMgr.getArrayNum(); i++) {
         cEm* em = EmMgr.fastAt(i);
 
-        if (em->isAlive() && em->id > 0xF && em->id <= 0x20 && em->hp > 0) {
+        if (em->isAlive() && IsGanado(em->id) && em->hp > 0) {
             em->hp = 0;
             TROLLEY_EM_WK(em)->yaw = em->ang.y;
             em->be_flag |= 0x10000;
@@ -780,7 +780,7 @@ void objTrolleyLostEM(cObjTrolley* pObj)
     for (i = 0; i < EmMgr.getArrayNum(); i++) {
         cEm* em = EmMgr.fastAt(i);
 
-        if (em->isAlive() && em->id > 0xF && em->id <= 0x20 && (em->be_flag & 2)) {
+        if (em->isAlive() && IsGanado(em->id) && (em->be_flag & 2)) {
             ((cEmRoom*) em)->setTrolleyLost();
         }
     }

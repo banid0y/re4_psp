@@ -241,6 +241,10 @@ void DoorFlagInit()
 // The game task (TaskExec'd by main): loops forever running game_func_tbl[pG->Rno0] once per frame
 // (0 gameInit, 1 gameStageInit, 2 gameRoomInit, 3 gameMainLoop, 4 gameDoordemo, 5 gameEnding,
 // 6 gameOption) after gameDebug and the play-time update.
+#ifdef RE4_PSP
+extern "C" void re4_room_menu(void);
+extern "C" int glue_dbg_flags(void);
+#endif
 void GameTask()
 {
     static void (*game_func_tbl[7])() = {
@@ -256,6 +260,9 @@ void GameTask()
     pG->Rno3 = 0;
     for (;;) {
         gameDebug();
+#ifdef RE4_PSP   // PSP: SELECT + START = the room menu (port/src/psp/room_menu.cpp); not on the PS2
+        re4_room_menu();
+#endif
         GetGameTime(&h, &m, &s);
         eprintf(20, 16, 7, 0, "%d:%02d:%02d %08X", h, m, s, Joy[0].on);
         game_func_tbl[pG->Rno0]();
@@ -344,6 +351,9 @@ void gameStageInit()
     }
     if (ExtFlagChk(pSys, EXT_COSTUME)) {
         if (!SysFlagChk(pG, SYS_OMAKE_ADA_GAME)) {
+#ifdef RE4_PSP
+            if (!SysFlagChk(pG, SYS_SEPARATE_WAYS))   // PS2 217C70
+#endif
             if (!SysFlagChk(pG, SYS_OMAKE_ETC_GAME) && pG->room_id == 0x120 &&
                 (SysFlagChk(pG, SYS_NEW_GAME) || pG->SaveKind == 3)) {
                 int res;
@@ -884,6 +894,16 @@ bool cGameSave::load(SAVE_DATA_HEAD* head)
 
         memcpy(save, head->pGlobal, sizeof(GameSaveBlock));
     }
+#ifdef RE4_PSP
+    int sw = pG->stage_no == 5;   // PS2 2195D0: System_flg is not in the save
+    if (sw) {
+        SysFlagOn(pG, SYS_SEPARATE_WAYS);
+    } else {
+        SysFlagOff(pG, SYS_SEPARATE_WAYS);
+    }
+#else
+    const int sw = 0;
+#endif
     GameModeApply();
     if (pG->SaveKind == 3) {
         clearGlobalSaveData();
@@ -891,11 +911,23 @@ bool cGameSave::load(SAVE_DATA_HEAD* head)
         SndBgmTblInit();
         MerchantDataLoad(head->pMr);
         ItemMgr.load(head->pItm);
-        if (pG->game_cnt == 1) {
+        if (pG->game_cnt == 1 && !sw) {
             Merchant2ndRoundInit();
         }
         ItemMgr.dumpType(7);
         pG->room_id = 0x120;
+#ifdef RE4_PSP
+        if (sw) {   // PS2 21967C: a new round of Separate Ways
+            pG->room_id = 0x500;
+            pG->JumpPoint = 0;
+            pG->Part = 0;
+            pG->pl_pos.x = 26161.0f;
+            pG->pl_pos.y = 1111.0f;
+            pG->pl_pos.z = 1115.0f;
+            pG->pl_ang_y = -1.82f;
+            pG->chapter = 20;
+        }
+#endif
     } else {
         RoomData.load(head->pRm);
         SscrnDataLoad(head->pSs);
@@ -1819,7 +1851,13 @@ void gameDebugDisp()
 // turns the player directly.
 void gameDebug()
 {
+#ifdef RE4_PSP   // PSP: L + START (knife held, then pause) opened the debug menu, whose eprintf text this port only shows
+                 // with the debug text switch: the game stood still behind a menu nobody could see
+    if ((Joy[0].trg & 0x1000) && (Joy[0].on & 0x40) && !FlagChkSign(pG->Debug_flg, DBG_TEST_MODE) &&
+        (glue_dbg_flags() & 0x100)) {
+#else
     if ((Joy[0].trg & 0x1000) && (Joy[0].on & 0x40) && !FlagChkSign(pG->Debug_flg, DBG_TEST_MODE)) {
+#endif
         if (SysFlagChk(pG, SYS_PUBLICITY_VER)) {
             if (PadCheckStatus(&Joy[1]) == 1) {
                 DbMenuExec();

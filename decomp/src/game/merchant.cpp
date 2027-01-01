@@ -629,6 +629,73 @@ PRICE_INFO g_item_price_tbl[] = {
 
 static int g_item_price_tbl_num = sizeof(g_item_price_tbl) / sizeof(g_item_price_tbl[0]);
 
+#ifdef RE4_PSP
+// Separate Ways (PS2: prices 2F1020, stock 2F0BD0..2F0CB0, levels 2F01C8).
+static PRICE_INFO g_ada_price_tbl[] = {
+    {0x10B, 1000, 1}, {0x10C, 1000, 1}, {0x10D, 1000, 1}, {0x10E, 1000, 1},
+    {0x10F, 1000, 1}, {0x7F, 7300, 1}, {0x7E, 4000, 1}, {0x7D, 2400, 1},
+    {0x04, 10, 1}, {0x18, 24, 1}, {0x00, 100, 1}, {0x07, 30, 1},
+    {0x20, 4, 1}, {0x46, 100, 1}, {0x6A, 10, 1}, {0x1A, 120, 1},
+    {0x0E, 100, 1}, {0x02, 200, 1}, {0x01, 400, 1}, {0x23, 700, 1},
+    {0x25, 1320, 1}, {0x40, 0, 1}, {0x21, 1900, 1}, {0x27, 2250, 1},
+    {0x03, 6850, 1}, {0x29, 3200, 1}, {0x2A, 7070, 1}, {0x37, 0, 1},
+    {0x47, 1856, 1}, {0x30, 880, 1}, {0x2F, 3200, 1}, {0x45, 1000, 1},
+    {0x53, 65535, 1}, {0x10, 6500, 1}, {0x11, 500, 1}, {0x08, 60, 1},
+    {0x09, 120, 1}, {0x0A, 600, 1}, {0x95, 150, 1}, {0x97, 460, 1},
+    {0x06, 100, 1}, {0x19, 200, 1}, {0x1C, 600, 1}, {0x12, 240, 1},
+    {0x13, 400, 1}, {0x14, 400, 1}, {0x16, 900, 1}, {0xA8, 1000, 1},
+    {0x15, 2000, 1}, {0x05, 500, 1}, {0x57, 200, 1}, {0x56, 250, 1},
+    {0xA1, 300, 1}, {0x77, 1000, 1}, {0x58, 1000, 1}, {0x89, 100, 1},
+    {0x59, 1000, 1}, {0x8A, 100, 1}, {0x5A, 1000, 1}, {0x5B, 1000, 1},
+    {0x5C, 1000, 1}, {0x5D, 1000, 1}, {0x5F, 300, 1}, {0x60, 300, 1},
+    {0x61, 300, 1}, {0x5E, 300, 1}, {0x62, 1000, 1}, {0x63, 1000, 1},
+    {0x64, 1000, 1}, {0x65, 1500, 1}, {0x66, 1500, 1}, {0x67, 1500, 1},
+    {0x68, 2000, 1}, {0xB9, 100, 1}, {0xBA, 150, 1}, {0xBB, 300, 1},
+    {0xB8, 450, 1}, {0xBC, 650, 1}, {0xBD, 700, 1}, {0xBE, 850, 1},
+    {0xBF, 1100, 1}, {0xC0, 1300, 1}, {0xC1, 1500, 1}, {0xC2, 3200, 1},
+    {0xC7, 300, 1}, {0xC8, 300, 1}, {0xC9, 300, 1}, {0xC6, 300, 1},
+    {0xCA, 1000, 1}, {0xCB, 1000, 1}, {0xCC, 1000, 1}, {0xCD, 1500, 1},
+    {0xCE, 1500, 1}, {0xCF, 1500, 1}, {0xD0, 2000, 1}, {0x8F, 850, 1},
+    {0x98, 1200, 1}, {0x70, 2000, 1}, {0x93, 1300, 1}, {0x90, 1000, 1},
+    {0x91, 1200, 1}, {0x96, 1200, 1}, {0x9B, 1100, 1}, {0x9C, 1300, 1},
+    {0x9A, 900, 1}, {0x9D, 2500, 1}, {0x9E, 2700, 1}, {0x9F, 4800, 1},
+    {0xD2, 350, 1}, {0xD3, 350, 1}, {0xD4, 350, 1}, {0xD1, 1500, 1},
+    {0xD5, 2000, 1}, {0xD6, 2000, 1}, {0xD7, 2000, 1}, {0xD8, 2500, 1},
+    {0xD9, 2500, 1}, {0xDA, 2500, 1}, {0xDB, 3500, 1},
+    {0xFFFF},
+};
+static int g_ada_price_tbl_num = sizeof(g_ada_price_tbl) / sizeof(g_ada_price_tbl[0]);
+
+static StockEntry stock_ada_r501[] = {{0x10B, 1}, {0x05, 1}, {0x7D, 1}, {0x27, 1}, {0x47, 1}, {0x30, 1}, {0x2F, 1}, {0x45, 1}, {0xFFFF}};
+static StockEntry stock_ada_r506[] = {{0x10C, 1}, {0x05, 1}, {0xFFFF}};
+static StockEntry stock_ada_r50e[] = {{0x10D, 1}, {0x05, 1}, {0x7E, 1}, {0x10, 1}, {0xFFFF}};
+static StockEntry stock_ada_r512[] = {{0x10E, 1}, {0x05, 1}, {0xFFFF}};
+static StockEntry stock_ada_r518[] = {{0x10F, 1}, {0x05, 1}, {0x7F, 1}, {0xFFFF}};
+static StockEntry stock_ada_general[] = {{0x05, 1}, {0xFFFF}};
+static StockEntry stock_ada_2nd[] = {{0x05, 1}, {0xFFFF}};
+static StockEntry stock_ada_tompson[] = {{0x53, 1}, {0xFFFF}};
+
+static const ADA_WEAPON_LEVEL ada_weapon_level[] = {
+    {0x00, {1, 1, 1, 1}},
+    {0x30, {6, 1, 2, 3}},
+    {0x2F, {6, 1, 2, 2}},
+    {0x47, {3, 1, 1, 4}},
+    {0x10, {1, 1, 1, 1}},
+    {0x53, {7, 1, 1, 7}},
+    {0x27, {3, 3, 2, 3}},
+};
+
+const ADA_WEAPON_LEVEL* re4_ada_weapon_level(u16 id)
+{
+    for (u32 i = 1; i < sizeof(ada_weapon_level) / sizeof(ada_weapon_level[0]); i++) {
+        if (ada_weapon_level[i].id == id) {
+            return &ada_weapon_level[i];
+        }
+    }
+    return &ada_weapon_level[0];
+}
+#endif
+
 MerchantCharacter merchantChar;
 MERCHANT_DATA merchantData[MERCHANT_NUM];
 
@@ -729,11 +796,64 @@ void Merchant2ndRoundInit()
     merchantChar.setChar(&merchant_info_A, merchantData, sell_price_ext, exer_price_ext, level_price);
 }
 
+#ifdef RE4_PSP
+// PS2 128030: Separate Ways. The same merchant with Ada's prices; stock the first time a merchant's room is entered
+// (another round of the mode only refills the sprays), no tune-ups.
+static void MerchantRoomInitAda()
+{
+    StockEntry* tbl = 0;
+
+    merchantChar.setChar(&merchant_info_A, merchantData, g_ada_price_tbl, g_ada_price_tbl, level_price);
+    switch (pG->room_id) {
+    case 0x501:
+        tbl = stock_ada_r501;
+        break;
+    case 0x506:
+        tbl = stock_ada_r506;
+        break;
+    case 0x50E:
+        tbl = stock_ada_r50e;
+        break;
+    case 0x512:
+        tbl = stock_ada_r512;
+        break;
+    case 0x518:
+        tbl = stock_ada_r518;
+        break;
+    case 0x508:
+    case 0x50D:
+    case 0x513:
+    case 0x51B:
+    case 0x51C:
+        tbl = stock_ada_general;
+        break;
+    }
+    if (tbl && !RoomData.checkPassed(pG->room_id, 0)) {
+        stockDataAdd(merchantData, pG->game_cnt != 0 ? stock_ada_2nd : tbl);   // PS2 128F2C
+    }
+    if (pG->game_cnt != 0 && ExtFlagChk(pSys, EXT_0e)) {   // PS2 12820C: the Chicago Typewriter
+        int i;
+
+        for (i = 0; i < STOCK_MAX && merchantData[0].stock.e[i].id != 0x53; i++) {
+        }
+        if (i == STOCK_MAX) {
+            stockDataAdd(merchantData, stock_ada_tompson);
+        }
+    }
+}
+#endif
+
 // Room entry: builds the merchant's stock for the current room. A cleared game only adds the unlock
 // extras (Handcannon, Chicago Typewriter). Otherwise each stage table is added the first time its
 // room is passed (RoomData.checkPassed).
 void MerchantRoomInit()
 {
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 12826C
+        MerchantRoomInitAda();
+        return;
+    }
+#endif
     if (pG->game_cnt != 0) {
         if (ExtFlagChk(pSys, EXT_GET_SW500)) {
             levelDataAdd(merchantData, level_ext_sw500);
@@ -1427,6 +1547,23 @@ int checkSellingItem(ITEM_ID id)
     case 0x55:
         ret = pG->stage_no == 3;
         break;
+#ifdef RE4_PSP   // PS2 129F78: the mission's own treasure map
+    case 0x10B:
+        ret = pG->room_id >= 0x500 && pG->room_id < 0x504;
+        break;
+    case 0x10C:
+        ret = pG->room_id >= 0x504 && pG->room_id < 0x50C;
+        break;
+    case 0x10D:
+        ret = pG->room_id >= 0x50C && pG->room_id < 0x511;
+        break;
+    case 0x10E:
+        ret = pG->room_id >= 0x512 && pG->room_id < 0x518;
+        break;
+    case 0x10F:
+        ret = pG->room_id >= 0x518 && pG->room_id < 0x520;
+        break;
+#endif
     }
     return ret;
 }
@@ -1442,7 +1579,12 @@ int Merchant::makeSellingList()
         sellingList[i] = 0;
     }
     n = 0;
+#ifdef RE4_PSP
+    int num = SysFlagChk(pG, SYS_SEPARATE_WAYS) ? g_ada_price_tbl_num : g_item_price_tbl_num;   // PS2 12A1F4
+    for (i = 0; i < num; i++, p++) {
+#else
     for (i = 0; i < g_item_price_tbl_num; i++, p++) {
+#endif
         if (checkSellingItem(p->id) && stockPtr(p->id)) {
             sellingList[n] = i;
             n++;
@@ -1492,6 +1634,13 @@ int checkExerciseItem(ITEM_ID id)
     case 0x7E:
     case 0x7F:
     case 0xA9:
+#ifdef RE4_PSP   // PS2 12A32C
+    case 0x10B:
+    case 0x10C:
+    case 0x10D:
+    case 0x10E:
+    case 0x10F:
+#endif
         ret = 0;
         break;
     }
@@ -1510,7 +1659,12 @@ int Merchant::makeExerciseList()
         exerciseList[i] = 0;
     }
     n = 0;
+#ifdef RE4_PSP
+    int num = SysFlagChk(pG, SYS_SEPARATE_WAYS) ? g_ada_price_tbl_num : g_item_price_tbl_num;   // PS2 12A3B4
+    for (int i = 0; i < num; i++, p++) {
+#else
     for (int i = 0; i < g_item_price_tbl_num; i++, p++) {
+#endif
         cItem* item = ItemMgr.search(p->id);
 
         if (item == 0) {
@@ -1614,6 +1768,17 @@ int Merchant::buyupPrice(cItem* item, int num)
     if (item->id == 0x6D || item->id == 0x34) {   // PS2: a fixed price
         return 500000;
     }
+#ifdef RE4_PSP
+    if (item->id == 0x53) {   // PS2 12A748
+        return 150000;
+    }
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 12A7C4: nothing for the tune levels
+        if (itemType(item->id) == 1 && num == 1 && item->id != 0x37 && item->id != 0x41) {
+            price += buyupPrice(WeaponId2BulletId(item->id, item->getBulletType()), item->bullet & 0x1FFF);
+        }
+        return price;
+    }
+#endif
     const f32 rate = 0.5f; // pool entry before the 0x4330 magic; the literal is folded at every use
     int type;
     int lv;
@@ -1690,6 +1855,11 @@ int Merchant::sellPrice(u16 id, int num)
     if (id == 0x40 || id == 0x37) {
     } else if (id == 0x6D || id == 0x34) {
         price = 1000000;
+#ifdef RE4_PSP
+    } else if (id == 0x41) {   // PS2 12AA58
+    } else if (id == 0x53) {
+        price = 300000;
+#endif
     } else {
         if (id == 0x7D && pG->game_mode < 5) {   // PS2: half price on Easy
             price = 12000;
@@ -1697,6 +1867,11 @@ int Merchant::sellPrice(u16 id, int num)
         if (itemType(id) == 1 && num == 1) {
             u16 bid = WeaponId2BulletId(id, 0);
             int m = WeaponId2ChargeNum(id, 1);
+#ifdef RE4_PSP
+            if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 12AB48: sold with the larger magazine
+                m = WeaponId2ChargeNum(id, re4_ada_weapon_level(id)->lv[3]);
+            }
+#endif
             p = exerciseItemId(bid);
 
             if (p) {

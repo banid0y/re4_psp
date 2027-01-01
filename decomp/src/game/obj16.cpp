@@ -1154,6 +1154,9 @@ void obj16PlHeadLost(cObj16* obj)
             switch (w->pOya->id) {
             case 0x10 ... 0x17:
             case 0x19 ... 0x20:
+#ifdef RE4_PSP
+            case 0x70 ... 0x75:
+#endif
                 EstSet(pPL, -1, 0, 0, EFF_EM10, 0x57, 0, ESP_CORE_KIND_NONE, pPL, 0);
                 break;
             case 0x3C:
@@ -1167,6 +1170,9 @@ void obj16PlHeadLost(cObj16* obj)
             switch (w->pOya->id) {
             case 0x10 ... 0x17:
             case 0x19 ... 0x20:
+#ifdef RE4_PSP
+            case 0x70 ... 0x75:
+#endif
                 EstSet(pPL, -1, 0, 0, EFF_EM10, 0x45, 0, ESP_CORE_KIND_NONE, pPL, 0);
                 break;
             case 0x3C:

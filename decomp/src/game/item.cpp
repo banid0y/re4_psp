@@ -15,6 +15,9 @@
 #include "main_mem.h"
 #include "db_log.h"
 #include "item.h"
+#ifdef RE4_PSP
+#include "merchant.h"
+#endif
 #include "puzzle.h"
 #include "mercenaries.h"
 #include "eprintf.h"
@@ -126,6 +129,11 @@ const ITEM_WEAPON_INFO wep_info[] = {
     {0x94, 0, 0x21, 0, 0, 0x18, {7, 9, 11, 13, 15, 17, 0}},
     {0x52, 0, 0x1C, 0, 0, 0x72, {0, 0, 0, 0, 0, 0, 0}},
     {0x3E, 0, 0x0B, 0, 0, 0x20, {30, 50, 100, 150, 200, 250, 0}},
+#ifdef RE4_PSP   // Separate Ways (PS2 table at 35FBA0): Ada's weapons. Item 0x41 (weapon 0x2E) is Leon's P.R.L. 412, wep51, not ported
+    {0x47, 0, 0x07, 0, 0, 0x18, {12, 12, 12, 12, 12, 12, 0}},
+    {0x53, 0, 0x0C, 0, 0, 0x6A, {20, 25, 30, 35, 40, 50, INFINITE_CHARGE}},
+    {0x10, 0, 0x30, 0, 0, 0x11, {1, 1, 1, 0, 0, 0, 0}},   // her bowgun, bolts 0x11 (wep50)
+#endif
 };
 
 const WEAPON_LEVEL wep_level_info[] = {
@@ -137,6 +145,9 @@ const WEAPON_LEVEL wep_level_info[] = {
     {0x30, {6, 1, 3, 6}}, {0x31, {6, 1, 3, 6}}, {0x32, {6, 1, 3, 6}}, {0x33, {6, 1, 3, 6}},
     {0x3E, {6, 1, 3, 6}}, {0x36, {3, 1, 2, 3}}, {0xAB, {3, 1, 2, 3}}, {0x34, {6, 1, 1, 6}},
     {0x2A, {3, 1, 3, 3}}, {0x2B, {3, 1, 3, 3}}, {0x37, {6, 1, 3, 6}},
+#ifdef RE4_PSP
+    {0x47, {6, 1, 1, 6}}, {0x53, {6, 1, 1, 6}},
+#endif
 };
 
 const ITEM_COMBINATION combination_info[] = {
@@ -407,6 +418,33 @@ int cItemMgr::set_ada(int no)
         search(0x45)->lv = on;
         arm(search(0x21));
     }
+#ifdef RE4_PSP
+    if (no == 3) {   // Separate Ways (PS2 11A634, set_ada(2, 1)): Blacktail, shotgun, handgun ammo, shells, a spray
+        cItem* p;
+        int i;
+
+        dump(0x7C);
+        dump(0x7D);
+        dump(0x7E);
+        dump(0x7F);
+        get(0x7C, 0);
+        ItemSet tbl[] = {{0x27, 1}, {0x47, 1}, {0x04, 30}, {0x18, 15}, {0x05, 1}};
+        PUT_TABLE(tbl, 0);
+        p = search(0x27);
+        p->setBulletLevel(2);
+        p->setPowerLevel(2);
+        p->setSpeedLevel(2);
+        p->setReloadLevel(1);
+        CHARGE(p);
+        p = search(0x47);
+        p->setBulletLevel(3);
+        p->setPowerLevel(2);
+        p->setSpeedLevel(0);
+        p->setReloadLevel(0);
+        CHARGE(p);
+        arm(search(0x27));
+    }
+#endif
     return 0;
 }
 
@@ -1211,6 +1249,12 @@ void cItemMgr::gameInit()
 {
     clear();
     roomInit();
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 11D890
+        set_ada(3);
+        return;
+    }
+#endif
     if (!SysFlagChk(pG, SYS_OMAKE_ADA_GAME) && !SysFlagChk(pG, SYS_OMAKE_ETC_GAME)) {
         if (pG->pl_type == 1) {
             m_char = 0;
@@ -1320,8 +1364,16 @@ void itemInfo(ITEM_ID id, ITEM_INFO* info)
 {
     switch (id) {
     case 0x03:
+#ifdef RE4_PSP // PS2 11db40: Separate Ways weapons
+    case 0x10:
+    case 0x41:
+    case 0x47:
+    case 0x53:
+#endif
     case 0x21:
+#ifndef RE4_PSP // PS2: 0x22 is a type 9 part
     case 0x22:
+#endif
     case 0x23:
     case 0x24:
     case 0x25:
@@ -1411,11 +1463,17 @@ void itemInfo(ITEM_ID id, ITEM_INFO* info)
         info->defNum = 5;
         info->maxNum = 10;
         break;
+#ifdef RE4_PSP
+    case 0x11:
+#endif
     case 0x72:
         info->type = 2;
         info->defNum = 5;
         info->maxNum = 20;
         break;
+#ifdef RE4_PSP
+    case 0x22:
+#endif
     case 0x3F:
     case 0x42:
     case 0x43:
@@ -1584,6 +1642,13 @@ void itemInfo(ITEM_ID id, ITEM_INFO* info)
     case 0xFB:
     case 0xFC:
     case 0xFD:
+#ifdef RE4_PSP
+    case 0x106:
+    case 0x107:
+    case 0x108:
+    case 0x109:
+    case 0x10A:
+#endif
         info->type = 10;
         info->defNum = 1;
         info->maxNum = 1;
@@ -1596,6 +1661,13 @@ void itemInfo(ITEM_ID id, ITEM_INFO* info)
     case 0x7F:
     case 0xA9:
     case 0xFE:
+#ifdef RE4_PSP
+    case 0x10B:
+    case 0x10C:
+    case 0x10D:
+    case 0x10E:
+    case 0x10F:
+#endif
         info->type = 11;
         info->defNum = 1;
         info->maxNum = 1;
@@ -1679,6 +1751,17 @@ void cItemMgr::construct(cItem* p, ITEM_ID id)
             break;
         }
         p->bullet = BULLET(p);
+#ifdef RE4_PSP
+        if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 11DE60: Ada's weapons come tuned, with a full magazine
+            const s8* lv = re4_ada_weapon_level(id)->lv;
+
+            p->setPowerLevel(lv[0] - 1);
+            p->setSpeedLevel(lv[1] - 1);
+            p->setReloadLevel(lv[2] - 1);
+            p->setBulletLevel(lv[3] - 1);
+            setBullet(p, WeaponId2ChargeNum(id, lv[3]));
+        } else
+#endif
         setBullet(p, WeaponId2ChargeNum(id, 1));
     }
     if (itemType(id) == 9) {
@@ -1851,6 +1934,30 @@ void cItemMgr::ordering(ITEM_ID id)
     m_order_tbl_num = n;
     qsort(m_p_order_tbl, n, sizeof(ITEM_ORDER), order_cmp);
 }
+
+#ifdef RE4_PSP
+// PSP port (src/psp/room_menu.cpp, the item page): what may be given to the current character. 0 unknown item, 1 yes,
+// 2 a weapon this character has no file for (read.cpp re4_wep_file_ok). *type / *max from itemInfo.
+extern "C" int re4_wep_file_ok(u32 no, u32 type);
+extern "C" int re4_item_check(int id, int* type, int* max)
+{
+    ITEM_INFO info;
+
+    memset(&info, 0, sizeof(info));
+    itemInfo((ITEM_ID) id, &info);
+    *type = info.type;
+    *max = info.maxNum;
+    if (info.type == 0) {
+        return 0;
+    }
+    for (u32 i = 0; i < sizeof(wep_info) / sizeof(wep_info[0]); i++) {
+        if (wep_info[i].weapon_id == id) {
+            return re4_wep_file_ok(wep_info[i].weapon_no, wep_info[i].weapon_type) ? 1 : 2;
+        }
+    }
+    return info.type == 1 ? 2 : 1;   // a weapon without a row: not given
+}
+#endif
 
 // Adds n pesetas (capped at 99,999,999).
 int addMoney(int n)

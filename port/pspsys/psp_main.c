@@ -41,22 +41,46 @@ static int game_thread(SceSize args, void *argp)
     return 0;
 }
 
+/* Each step is written to the card before the next one starts: on a PSP Go (6.61 ARK-4) HOME -> Exit ended in a power
+ * off, and the log has to say after which step (2026-12-31). The ME goes back to the firmware first; the volatile
+ * memory, which the game's own data lies in, is given up last. */
 void re4_exit(const char *why)
 {
     glue_log("re4: exit (%s)\n", why);
     glue_log_flush();
-    glue_volatile_release();
     me_exit();
+    glue_log("re4: exit: ME done, volatile memory next\n");
+    glue_log_flush();
+    glue_volatile_release();
+    glue_log("re4: exit: sceKernelExitGame next\n");
     glue_log_flush();
     sceKernelExitGame();
 }
-/* HOME -> Exit: the system calls this on the callback thread */
+/* HOME -> Exit: the system calls exit_cb on the callback thread. The game thread does the exit itself at its next pad
+ * read (glue_exit_poll, io.c PADRead), between two frames, so that nothing of the game runs beside it; if it does not
+ * come by within 1.5 s (a long load), the callback thread does it. */
+static volatile int exit_wanted, exit_running;
+void glue_exit_poll(void)
+{
+    if (exit_wanted && !exit_running) {
+        exit_running = 1;
+        re4_exit("HOME menu, game thread");
+    }
+}
 static int exit_cb(int a, int b, void *c)
 {
     (void)a;
     (void)b;
     (void)c;
-    re4_exit("HOME menu");
+    exit_wanted = 1;
+    for (int i = 0; i < 150 && !exit_running; i++) {
+        sceKernelDelayThread(10000);
+    }
+    if (!exit_running) {
+        exit_running = 1;
+        re4_exit("HOME menu, callback thread");
+    }
+    sceKernelSleepThread(); /* the game thread is leaving */
     return 0;
 }
 void glue_power_event(int info); /* port/glue/sleep.c */

@@ -61,7 +61,7 @@ inline void cPlayer::subCharLiveCheck()
     }
 }
 
-const f32 PlReloadSpeedTbl[45][3] = {
+const f32 PlReloadSpeedTbl[PL_WEP_TBL_NUM][3] = {
     { 1.0f, 1.0f, 1.0f },
     { 51.0f, 44.0f, 25.0f },
     { 52.0f, 44.0f, 26.0f },
@@ -107,9 +107,15 @@ const f32 PlReloadSpeedTbl[45][3] = {
     { 1.0f, 1.0f, 1.0f },
     { 52.0f, 44.0f, 26.0f },
     { 110.0f, 86.0f, 55.0f },
+#ifdef RE4_PSP   // PS2 3BF338
+    { 1.0f, 1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f },
+    { 60.0f, 60.0f, 60.0f },
+#endif
 };
 
-const f32 PlReloadEndTbl[45][3] = {
+const f32 PlReloadEndTbl[PL_WEP_TBL_NUM][3] = {
     { 1.0f, 1.0f, 1.0f },
     { 36.0f, 32.0f, 18.0f },
     { 36.0f, 32.0f, 18.0f },
@@ -155,9 +161,15 @@ const f32 PlReloadEndTbl[45][3] = {
     { 1.0f, 1.0f, 1.0f },
     { 36.0f, 32.0f, 18.0f },
     { 36.0f, 32.0f, 18.0f },
+#ifdef RE4_PSP   // PS2 3BF588
+    { 1.0f, 1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f },
+    { 51.0f, 51.0f, 51.0f },
+#endif
 };
 
-const f32 PlShotFrameTbl[45][5] = {
+const f32 PlShotFrameTbl[PL_WEP_TBL_NUM][5] = {
     { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },
     { 14.0f, 12.0f, 10.0f, 10.0f, 10.0f },
     { 14.0f, 12.0f, 10.0f, 10.0f, 10.0f },
@@ -203,6 +215,12 @@ const f32 PlShotFrameTbl[45][5] = {
     { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },
     { 16.0f, 16.0f, 16.0f, 16.0f, 16.0f },
     { 16.0f, 16.0f, 16.0f, 16.0f, 16.0f },
+#ifdef RE4_PSP   // PS2 3BF7D8
+    { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },
+    { 73.0f, 73.0f, 73.0f, 73.0f, 73.0f },
+#endif
 };
 
 int PlKeyReloadType = 0;
@@ -1196,6 +1214,11 @@ void cPlayer::endEvent0(u32 mode)
     setNoSuspend(0);
     dmg.set(0, 10);
     Neck->m_Mode = one;
+#ifdef RE4_PSP
+    if (pG->pl_type == 2 && SysFlagChk(pG, SYS_SEPARATE_WAYS) && Body->pWepHand) {   // PS2 2480EC
+        setRightHand(1);
+    }
+#endif
     if ((s16) pG->pl_life > 0) {
         switch (mode) {
         case 0:
@@ -1498,6 +1521,12 @@ cPlNeck::cPlNeck(cPlayer* p)
 // Neck motions: motR (frame `frame`) is set at once; the look timer restarts.
 void cPlNeck::init(void* motR, void* motL, int frame)
 {
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 248B04: only tested for being there, move() turns the head parts itself
+        motR = PL_ARC_PTR(pG->pPlayer, 68);
+        motL = PL_ARC_PTR(pG->pPlayer, 69);
+    }
+#endif
     m_MotR = motR;
     m_MotL = motL;
     if (VALID_PTR2(motR) && VALID_PTR2(motL)) {
@@ -1592,6 +1621,19 @@ void cPlNeck::move()
             }
         }
     }
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 248F04: no neck motions, the head parts are turned
+        cParts* neck = pPL->getPartsPtr(4);
+
+        if (neck) {
+            neck->motParts.flags |= 0x40000000;
+            neck->inv_offset.x = 0.0f;
+            neck->inv_offset.y = m_NeckY;
+            neck->inv_offset.z = 0.0f;
+        }
+        return;
+    }
+#endif
     if (pPL->pMotionB) {
         f32 rate = m_NeckY / 0.7853981852531433f;
         if (!(m_Flag & 1)) {
@@ -1606,6 +1648,11 @@ void cPlNeck::motSet(void* data, int frame)
 {
     cPlayer* p = pPL;
 
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 248FB4 (and 248DE8, 248E50)
+        return;
+    }
+#endif
     if (!VALID_PTR2(data)) {
         pLog->err(0, 0, "cPlNeck::motSet() ILEGAL PTR WAS SET %08X", data);
         return;

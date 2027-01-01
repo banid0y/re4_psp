@@ -202,6 +202,9 @@ TASK* TaskExec(int prio, TaskFunc func, void* arg)
     TASK* t;
 
     if (TaskStatus(prio) != 0) {
+#ifdef RE4_PSP
+        OSReport("task: level %d busy with %p, wanted %p\n", prio, (void*) Task[prio].pFunc, (void*) func);
+#endif
         pLog->err(0, 0, "TASK DON'T EXEC : level %d", prio);
         return NULL;
     }

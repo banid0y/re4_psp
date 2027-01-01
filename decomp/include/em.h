@@ -92,6 +92,16 @@ enum EM_STATUS {
 // the cAtariInfo, pFsdTbl and the light area) plus the fields below. The derived classes own
 // the bytes from 0x3E0 up: cPlayer and cSubChar name theirs, the enemies overlay a work struct on
 // the free area cEmFree declares.
+#ifdef RE4_PSP
+// Separate Ways enemies: the PS2 uses ids 0x40..0x4E for them and moved the door / box / ... objects to 0x50..0x61.
+// Here the objects keep the GameCube ids (0x40..0x51) and the enemies live 0x30 higher.
+#define SW_EM(ps2id) ((ps2id) + 0x30)
+// Any Ganado (PS2 1BB630: 10..20 and 40..4F except the torch-less 4B and the gun 4E)
+static inline int IsGanado(int id) { return (id >= 0x10 && id <= 0x20) || (id >= 0x70 && id <= 0x7F && id != 0x7B && id != 0x7E); }
+#else
+static inline int IsGanado(int id) { return id >= 0x10 && id <= 0x20; }
+#endif
+
 class cEm : public cModel {
 public:
     s16 hp;               // 0x320

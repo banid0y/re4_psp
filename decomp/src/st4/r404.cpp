@@ -29,6 +29,10 @@
 #include "TexRender.h"
 #include "db_log.h"
 #include <string.h>
+#ifdef RE4_PSP
+extern "C" void re4_rnd_stir(u32 v);   // game/rnd.cpp: see game/mercenaries.cpp MercSysInitStage
+extern "C" u32 glue_rnd_time(void);
+#endif
 
 
 // Room 4-04 (D:/Bio4/Prog/r404.cpp): the Mercenaries castle courtyard; the enemy waves per area, the
@@ -217,6 +221,9 @@ static void r404_openBox(int no)
 // The random start (0..2): Leon's position and the first wave; returns the start number.
 u8 r404_initEmSet()
 {
+#ifdef RE4_PSP
+    re4_rnd_stir(glue_rnd_time());
+#endif
     u8 n = Rnd() % 3;
     Vec pos[3] = {{-640.0f, 0.0f, -15890.0f}, {2734.0f, 8000.0f, -26577.0f}, {26356.0f, 3000.0f, -32655.0f}};
     Vec rot[3] = {{0.0f, 3.13f, 0.0f}, {0.0f, -2.18f, 0.0f}, {0.0f, -3.06f, 0.0f}};
@@ -298,6 +305,9 @@ u8 r404_initEmSet()
 
 // Sets (or resets) list entry `no`; force 0: only while fewer than 10 are alive. 1 when it was set.
 #ifdef RE4_PSP
+extern "C" int re4_em_less;  // port/src/psp/room_menu.cpp: fewer enemies alive at once (a choice of this port)
+#endif
+#ifdef RE4_PSP
 // As the PS2's (st4_0.rel 0xbe50 and 0xcf04): 8 alive at most (the GameCube: 10), nobody new during the slide nor while the
 // chainsaw sister is due, goto mode 15, the fifth of each group finds the player at once, and half of them get character 6.
 static int r404_sawDue()
@@ -310,7 +320,7 @@ static void r404_randChar(cEmWrap* em)
 }
 int r404_setEm(u32 no, int force)
 {
-    if (force == 0 && (r404_work->cnt > 7 || r404_sawDue())) {
+    if (force == 0 && ((int)r404_work->cnt > 7 - re4_em_less || r404_sawDue())) {
         return 0;
     }
     if (PlGetStatus() & 0x40000) {

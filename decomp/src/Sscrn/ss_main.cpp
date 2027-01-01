@@ -341,6 +341,15 @@ void SubScreenTask()
                         ssWepModel->matUpdate();
                     }
                     break;
+#ifdef RE4_PSP
+                case 0x30:   // sscrn.rel CD7C: Ada's bowgun
+                    if (pG->pl_type == 2) {
+                        MotionMove(ssWepModel, 0);
+                    } else {
+                        ssWepModel->matUpdate();
+                    }
+                    break;
+#endif
                 default:
                     ssWepModel->matUpdate();
                     break;

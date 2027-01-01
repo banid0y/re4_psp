@@ -211,11 +211,18 @@ static u32 price_disp_sold = 4;
 // Merchant line table: {message, voice stream} (indexes are the greeting / answer numbers).
 // Not static: scope:global in the module symbols (the REL's ADDR16 fields hold A only), like
 // shop_pos_save / shop_msg_buf below.
+#ifdef RE4_PSP
+ShopMsg shop_msg[29] = {   // sscrn.rel 38F10
+#else
 ShopMsg shop_msg[26] = {
+#endif
     {0x13, 0xB9}, {0x14, 0xB6}, {0x15, 0xFF}, {0x16, 0xFF}, {0x17, 0xFF}, {0xFF, 0xBA}, {0x0B, 0xB7},
     {0x18, 0xB5}, {0xFF, 0xB4}, {0xFF, 0xBB}, {0x0C, 0xB7}, {0x19, 0xBC}, {0x1A, 0xBD}, {0x1B, 0xBE},
     {0x1C, 0xBF}, {0x1D, 0xC0}, {0x1E, 0xFF}, {0x1F, 0xC1}, {0x20, 0xC2}, {0x0A, 0xB8}, {0x0D, 0xFF},
     {0xFF, 0xB4}, {0xFF, 0xBB}, {0x0E, 0xB7}, {0x0A, 0xB8}, {0xFF, 0xB4},
+#ifdef RE4_PSP
+    {0x3F, 0xB9}, {0x41, 0xB9}, {0x42, 0xB9},   // 27, 28: to Ada
+#endif
 };
 
 static Vec sell_num_pos = {-10.0f, -105.0f, 0.0f};
@@ -234,7 +241,7 @@ struct ShopItemPlace {
     Vec rot;    // degrees
     Vec scale;
 };
-static ShopItemPlace shop_item_place[51] = {
+static ShopItemPlace shop_item_place[] = {
     {0x21, {15.0f, 230.0f, 20.0f}, {1.5f, 1.5f, 1.5f}},
     {0x23, {-30.0f, -30.0f, 15.0f}, {1.8f, 1.7f, 1.3f}},
     {0x25, {0.0f, -20.0f, 10.0f}, {1.6f, 1.6f, 1.6f}},
@@ -286,6 +293,15 @@ static ShopItemPlace shop_item_place[51] = {
     {0x12, {-50.0f, -70.0f, 0.0f}, {1.0f, 2.4f, 1.0f}},
     {0x13, {-50.0f, -70.0f, 0.0f}, {1.0f, 2.4f, 1.0f}},
     {0x15, {-50.0f, -70.0f, 0.0f}, {1.0f, 2.4f, 1.0f}},
+#ifdef RE4_PSP   // the items only the PS2 table has (sscrn.rel 38F90, 39920, 39980..39A40)
+    {0x40, {15.0f, 230.0f, 20.0f}, {1.5f, 1.5f, 1.5f}},
+    {0x17, {20.0f, 200.0f, -18.0f}, {0.85f, 0.85f, 0.85f}},
+    {0x47, {10.0f, 180.0f, 10.0f}, {1.18f, 1.18f, 1.18f}},
+    {0x53, {0.0f, 35.0f, 12.0f}, {1.08f, 1.08f, 1.08f}},
+    {0x41, {30.0f, -15.0f, 10.0f}, {1.05f, 0.9f, 1.05f}},
+    {0x10, {-60.0f, -35.0f, -15.0f}, {2.0f, 2.0f, 2.0f}},
+    {0x11, {0.0f, 200.0f, -25.0f}, {1.72f, 1.1f, 1.1f}},
+#endif
 };
 
 static void* shop_clear_z;
@@ -519,8 +535,10 @@ void SsShopMain::init(SUB_SCREEN* wk)
     u = IdSub.unitPtr(0x57, IDC_SSCRN_CKPT_2);
     u->be_flag &= ~8;
 #ifdef RE4_PSP   // the PS2's plate over the tune-up button: only Separate Ways shows it (sscrn.rel 288E8)
-    u = IdSub.unitPtr(1, IDC_SSCRN_CKPT_2);
-    u->be_flag &= ~8;
+    if (!SysFlagChk(pG, SYS_SEPARATE_WAYS)) {
+        u = IdSub.unitPtr(1, IDC_SSCRN_CKPT_2);
+        u->be_flag &= ~8;
+    }
 #endif
     shop_pos_save = IdSub.unitPtr(0, IDC_SSCRN_PESETA)->pos0;
     levelItemDisp(wk, 0);
@@ -616,6 +634,22 @@ int getGreetMsg(int* num, int* tbl)
     SUB_SCREEN* wk = &SubScreenWk;
     int ret = 1;
 
+#ifdef RE4_PSP
+    if (SysFlagChk(g, SYS_SEPARATE_WAYS)) {   // sscrn.rel 28D14: one line per visit, 27 the first time ever
+        *num = 0;
+        if (StaFlagChk(g, STA_INTO_SHOP)) {
+            return 0;
+        }
+        StaFlagOn(g, STA_INTO_SHOP);
+        if (!ScfFlagChk(g, 92)) {
+            ScfFlagOn(g, 92);
+            tbl[(*num)++] = 27;
+        } else {
+            tbl[(*num)++] = 28;
+        }
+        return 1;
+    }
+#endif
     if (ScfFlagChk(g, SCF_ST1_NIGHT)) {
         goto NG;
     }
@@ -820,6 +854,11 @@ void ShopTopMenu::move(SUB_SCREEN* wk)
                 exit = 0;
             }
             cursor = cursor < 0 ? 0 : (cursor > 2 ? 2 : cursor);
+#ifdef RE4_PSP
+            if (SysFlagChk(pG, SYS_SEPARATE_WAYS) && cursor > 1) {   // sscrn.rel 299BC: no tune-ups for Ada
+                cursor = 1;
+            }
+#endif
             if (oldCursor != cursor || oldExit != exit) {
                 SndCall(0, 0xA, 0, 0, 0, 0);
             }
@@ -2684,6 +2723,11 @@ void weaponLevelDisp(cItem* item, u16 id, int sw, int level)
                 }
                 break;
             }
+#ifdef RE4_PSP
+            if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // sscrn.rel 2EA20
+                lv = re4_ada_weapon_level(id)->lv[type];
+            }
+#endif
         }
         switch (type) {
         case 0:
@@ -2924,7 +2968,7 @@ void setOrientation(int id, cModel* m)
 
     m->ang.x = m->ang.y = m->ang.z = 0.0f;
     m->scale.x = m->scale.y = m->scale.z = 1.0f;
-    for (i = 0; i < 51; i++) {
+    for (i = 0; i < (int) (sizeof(shop_item_place) / sizeof(shop_item_place[0])); i++) {
         if (id == shop_item_place[i].id) {
             PSVECScale(&shop_item_place[i].rot, &m->ang, 0.017453292f);
             m->scale = shop_item_place[i].scale;

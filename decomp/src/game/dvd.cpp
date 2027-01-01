@@ -259,6 +259,9 @@ FileTblEntry FileTbl[] = {
     {"em/wep46.das", 0},
     {"em/wep47.das", 0},
     {"rel/wep47.rel", 0},
+#ifdef RE4_PSP   // Separate Ways (PS2 file 399)
+    {"rel/st5_0.rel", 0},   // 254
+#endif
 };
 
 #include "global.h"

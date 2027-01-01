@@ -157,11 +157,22 @@ extern "C" void re4_test_omake(signed char *stage)
         *stage = t[2] - '0';
     }
 }
+// sw.txt (test): New Game starts Separate Ways; "502" = in that room (the room menu's first point). 0 without the file
+extern "C" int re4_test_sw(void)
+{
+    char t[8];
+    if (!glue_switch_text("sw.txt", t, sizeof t)) {
+        return 0;
+    }
+    int room = strtol(t, 0, 16);
+    return room > 0x500 && room < 0x600 ? room : 0x500;
+}
 // "ROOM ... MASK": save flags (word 0) the room starts with, e.g. its intro event seen
 static unsigned s_room, s_rsf;
 // SceSys.pDoorFunc: gameDoordemo calls it once the old room is stopped (a load in r207's running event broke the jump)
 void PlSelect(int type);
 int PlSetCostume();
+void ReleaseWepData();
 // keys.txt: every key item of the story is in the bag after a test jump (doors and locks opened the way a player does)
 // "all", or the numbers (hex) of the doors to take
 extern "C" int re4_test_keys(int door)
@@ -183,6 +194,34 @@ extern "C" int re4_test_keys(int door)
 }
 int re4_test_story =
     -1;  // scenetest.txt 12:N: this flag of the story is set again, with Ashley there, after a test jump's fresh game
+// A jump into a Separate Ways room (stage 5) starts Ada's game, a jump out of it Leon's: who plays, the bag, the chapter
+static void re4_test_mode()
+{
+    int sw = s_room >> 8 == 5;
+    if (sw != (SysFlagChk(pG, SYS_SEPARATE_WAYS) != 0)) {
+        if (sw) {
+            SysFlagOff(pG, SYS_OMAKE_ADA_GAME);
+            SysFlagOff(pG, SYS_OMAKE_ETC_GAME);
+            SysFlagOn(pG, SYS_SEPARATE_WAYS);
+        } else {
+            SysFlagOff(pG, SYS_SEPARATE_WAYS);
+        }
+        ReleaseWepData();
+        pG->pl_type = sw ? 2 : 0;
+        pG->game_costume = sw ? 2 : 0;
+        pG->pl_costume = sw ? 3 : 0;
+        pG->chapter = 0;
+        PlSetCostume();
+        ItemMgr.gameInit();
+        pG->pl_flag |= 1;  // the player's archive is read again
+        memset(pG->Em_list, 0, sizeof pG->Em_list);  // the other mode's enemies (rooms that keep the list)
+        pG->em_list_no = -1;
+    }
+    if (sw) {
+        pG->em_list_no = -1;  // stage.cpp readEmList only goes up, and both modes count from 0
+        pG->chapter = s_room < 0x506 ? 20 : s_room < 0x50e ? 21 : s_room < 0x512 ? 22 : s_room < 0x518 ? 23 : 24;
+    }
+}
 static void re4_test_fresh(void *)
 {
     if (s_fresh == 0) {
@@ -190,6 +229,7 @@ static void re4_test_fresh(void *)
     }
     memcpy(pSaveData, s_fresh, ((SAVE_DATA_HEAD *)s_fresh)->size);
     GameSave.load(pSaveData);
+    re4_test_mode();
     if (s_room == 0x20d ||
         s_room == 0x20e) {  // Ashley's own section: with Leon there its cranks and lanterns do not exist
         PlSelect(1);
@@ -365,6 +405,28 @@ extern "C" void re4_test_aim()
     pPL->setAng(&a);
     glue_log("pad: aim enemy %x dist %.0f hp %d at %.0f %.0f %.0f\n", best->id, sqrtf(bd), best->hp, best->pos.x,
              best->pos.y, best->pos.z);
+    glue_log("pad: its routine %d %d %d %d motion %.1f, the player's %d %d %d %d motion %.1f\n", best->r_no_0, best->r_no_1,
+             best->r_no_2, best->r_no_3, best->Motion.Mot_frame, pPL->r_no_0, pPL->r_no_1, pPL->r_no_2, pPL->r_no_3,
+             pPL->Motion.Mot_frame);
+}
+// "<read no> SHOP [money]" in input.txt (test): stand in front of the room's Merchant
+extern "C" void re4_test_shop(unsigned money)
+{
+    for (cEm *e = EmMgr.getActiveWork(); pPL && e; e = EmMgr.getNext(e)) {
+        if (e->id == 0x18 && e->hp > 0) {
+            float d = e->type == 1 ? 1700.0f : 900.0f;
+            Vec p = {e->pos.x + sinf(e->ang.y) * d, e->pos.y, e->pos.z + cosf(e->ang.y) * d};
+            Vec a = {0.0f, atan2f(e->pos.x - p.x, e->pos.z - p.z), 0.0f};
+            pPL->setPos(&p);
+            pPL->setAng(&a);
+            if (money) {
+                pG->peseta = money;
+            }
+            glue_log("pad: merchant type %d at %.0f %.0f %.0f rot %.2f\n", e->type, e->pos.x, e->pos.y, e->pos.z, e->ang.y);
+            return;
+        }
+    }
+    glue_log("pad: no merchant here\n");
 }
 extern "C" float re4_last_drop[3];
 float re4_last_drop[3];

@@ -12,6 +12,19 @@ void RndInit(u16 seed)
     Random = seed;
 }
 
+#ifdef RE4_PSP
+// PSP port: mixes a number from outside (the clock) into the generator. The seed is a constant (main.cpp) and the
+// way from the start to a Mercenaries stage calls Rnd the same number of times, so every game began at the same one
+// of the stage's three start positions.
+extern "C" void re4_rnd_stir(u32 v)
+{
+    Random ^= (u16) (v ^ (v >> 16));
+    if (Random == 0) {
+        Random = 0xD37;
+    }
+}
+#endif
+
 // The 16-bit truncation `(n << 16) >> 16` keeps m out of n's cse equivalence class (cse does not
 // fold the shift pair; combine later reduces it to the copy `mr r0,r9`, which survives because n is
 // still needed for `n + 0x101`), so m gets its own register like the original.

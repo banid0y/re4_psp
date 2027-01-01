@@ -217,9 +217,18 @@ void cObjRuger::setMotion(cPlayer* pl)
     WEP_MOT(pl, 0x3F, 0x19);
     WEP_MOT(pl, 0x40, 0x1A);
     PLA_MOT(pl, 0x3D, 0x5E);
+#ifdef RE4_PSP   // the hand in the Separate Ways costume (PS2)
+    if (pG->pl_costume == 3) {
+        pl->Body->initWepHand((u32) WEP_ARC_PTR(0x47));
+    } else
+#endif
     pl->Body->initWepHand((u32) WEP_ARC_PTR(0xA));
     pl->setRightHand(1);
+#ifdef RE4_PSP
+    pl->setLeftHand(pG->pl_costume == 3 ? 4 : 0);
+#else
     pl->setLeftHand(0);
+#endif
 }
 
 // ObjInitFunc[0x21]: placement-constructs the class in the work cObjMgr::construct hands over.

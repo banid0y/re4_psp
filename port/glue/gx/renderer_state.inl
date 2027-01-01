@@ -148,9 +148,37 @@ static int ge_cycle, ge_probe_mode, ge_probe_fixed, ge_busy, ge_sync_probe;
 /* The callers give the corners (left, top, right, bottom); the SDK's call takes a width and height. With the corners
  * passed on, the characters' shadow was drawn below the screen, into the picture on display (r31c flickered,
  * 2026-12-23). gecycle 6: 1 pixel, no fill (GE split probe); 3: 6 + 7 */
-#define sceGuScissor(a_, b_, c_, d_)                                                                               \
-    sceGuScissor(a_, b_, (ge_probe_mode == 6 || ge_probe_mode == 3) && ge_probe_fixed ? 1 : (int)(c_) - (int)(a_), \
-                 (ge_probe_mode == 6 || ge_probe_mode == 3) && ge_probe_fixed ? 1 : (int)(d_) - (int)(b_))
+/* The room menu's picture window (a measurement, src/psp/room_menu.cpp): only the middle re4_test_window per cent of
+ * each side of the screen is drawn. Fewer pixels for the GE with the same geometry: what a lower resolution could gain
+ * at most. Only scissors wider than 256 are cut (the screen's; the shadow and copy targets are narrower). */
+static int re4_test_window;
+int glue_test_window(int step)
+{
+    static const u8 size[] = {0, 75, 50, 25};
+    static int at;
+    if (step) {
+        at = (at + 1) % (int)sizeof size;
+        re4_test_window = size[at];
+        glue_log("gx: test window %d %%\n", re4_test_window ? re4_test_window : 100);
+    }
+    return re4_test_window ? re4_test_window : 100;
+}
+static inline void ge_scissor_corners(int a, int b, int c, int d)
+{
+    if (re4_test_window && c - a > 256) {
+        int w = SCR_W * re4_test_window / 100, h = SCR_H * re4_test_window / 100;
+        int x0 = (SCR_W - w) / 2, y0 = (SCR_H - h) / 2;
+        a = a < x0 ? x0 : a;
+        b = b < y0 ? y0 : b;
+        c = c > x0 + w ? x0 + w : c;
+        d = d > y0 + h ? y0 + h : d;
+        c = c < a ? a : c;
+        d = d < b ? b : d;
+    }
+    int probe = (ge_probe_mode == 6 || ge_probe_mode == 3) && ge_probe_fixed;
+    sceGuScissor(a, b, probe ? 1 : c - a, probe ? 1 : d - b);
+}
+#define sceGuScissor(a_, b_, c_, d_) ge_scissor_corners((int)(a_), (int)(b_), (int)(c_), (int)(d_))
 /* enemyoff.txt (hex), docs/devlog.md: bit0 = no Ganado cap (old path), bit1 = test: kill a Ganado every 5 s */
 u32 re4_enemyoff;
 int glue_shd_probe; /* shdprobe.txt: shadow.cpp logs the Id 4 (shadow) lights */

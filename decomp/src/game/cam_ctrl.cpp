@@ -1228,6 +1228,15 @@ void CameraControl::Move()
         m_pProc->move();
         cur = m_pProc->param;
         break;
+#ifdef RE4_PSP
+    case 0x12:   // Separate Ways: the battery's camera (st5_ps2.cpp sw_CamStartBattery)
+        if (m_pProc) {
+            CamSmth.setRatio(0.0f);
+            m_pProc->move();
+            cur = m_pProc->param;
+        }
+        break;
+#endif
     default:
         r0_Debug();
         break;

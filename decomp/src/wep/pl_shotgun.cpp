@@ -445,6 +445,11 @@ static void wep07_r3_fire10(cPlayer* pl)
         endFrame = 0x28;
         break;
     }
+#ifdef RE4_PSP   // PS2 (wep48.rel 1248): Ada's recoil motion is shorter, 37 frames whatever the gun
+    if (pG->pl_type == 2) {
+        endFrame = 37;
+    }
+#endif
     if (pl->Motion.Seq_frame >= 10.0f && joyKamae()) {
         PlWepLockCtrl(pl);
     }

@@ -231,6 +231,24 @@ static void occl_box_selfcheck(void)
              hidden, t[0] / 400, t[0] / 40 % 10, t[1] / 400, t[1] / 40 % 10);
 }
 
+/* the room menu (src/psp/room_menu.cpp): flip 1 switches the tests off / on while the game runs, to compare frame times
+ * at one place; returns 1 = on, 0 = off, -1 = not to be switched (never started, or a test mode) */
+static int occ_live = -1;
+int glue_occl_switch(int flip)
+{
+    if (occ_live < 0) {
+        if (occ_mode != 1) {
+            return -1;
+        }
+        occ_live = 1;
+    }
+    if (flip) {
+        occ_live = !occ_live;
+        occ_mode = occ_live;
+        glue_log("occl: switched %s from the room menu\n", occ_live ? "on" : "off");
+    }
+    return occ_live;
+}
 static int occl_on(void)
 {
     if (__builtin_expect(occ_mode < 0, 0)) {

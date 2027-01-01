@@ -103,5 +103,8 @@ extern ROOM_DATA St1_data_tbl[33];
 extern ROOM_DATA St2_data_tbl[46];
 extern ROOM_DATA St3_data_tbl[52];
 extern ROOM_DATA St4_data_tbl[18];
+#ifdef RE4_PSP
+extern ROOM_DATA St5_data_tbl[64];   // Separate Ways
+#endif
 
 #endif

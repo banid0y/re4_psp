@@ -43,7 +43,11 @@ void setMsgBG(int a, int flag);
 // [1] message table) and ss/cmn/save_?.dat (CardID textures, save/load frames, file list, ...).
 struct CardArc {
     u32 pad_0[4];
+#ifdef RE4_PSP
+    u32 ofs[7];      // 0x10  offsets from the archive start ([6] only in the PS2's save_?.dat)
+#else
     u32 ofs[6];      // 0x10  offsets from the archive start
+#endif
 };
 
 // Pointers of the game save block (pSaveData).
@@ -115,6 +119,42 @@ struct MesPos {
 #define SAVE_CRC 0xEAF8
 #define SAVE_SIZE 0xEAFC
 #define SYS_WORK 0x1E40
+#ifdef RE4_PSP
+// The file keeps its size and layout, with room for 150 room records: the main game's 121 (stages 0..4, as before stage 5
+// was in the tables), or stage 5's 34 in a Separate Ways save. cRoomData::load matches them by room number.
+#define CARD_ROOM_SIZE (SAVE_SSCRN - SAVE_ROOM)
+#define CARD_ROOM_MAX ((CARD_ROOM_SIZE - sizeof(RoomSaveHdr)) / sizeof(ROOM_SAVE_DATA))
+
+static void roomToCard(u8* dst, const u8* src, int sw)
+{
+    const RoomSaveHdr* h = (const RoomSaveHdr*) src;
+    const ROOM_SAVE_DATA* rec = (const ROOM_SAVE_DATA*) (src + sizeof(RoomSaveHdr));
+    RoomSaveHdr* out = (RoomSaveHdr*) dst;
+    ROOM_SAVE_DATA* d = (ROOM_SAVE_DATA*) (dst + sizeof(RoomSaveHdr));
+    u32 n = 0;
+
+    memset(dst, 0, CARD_ROOM_SIZE);
+    *out = *h;
+    for (u32 i = 0; i < h->num && n < CARD_ROOM_MAX; i++, rec++) {
+        if ((*(const u8*) rec == 5) == (sw != 0)) {   // the record starts with its stage
+            *d++ = *rec;
+            n++;
+        }
+    }
+    out->num = n;
+    out->size = n * sizeof(ROOM_SAVE_DATA) + sizeof(RoomSaveHdr);
+}
+
+static void roomFromCard(u8* dst, const u8* src)
+{
+    RoomSaveHdr* h = (RoomSaveHdr*) dst;
+
+    memcpy(dst, src, CARD_ROOM_SIZE);
+    if (h->num > CARD_ROOM_MAX) {   // a file of the builds that wrote 155 records, over the end
+        h->num = CARD_ROOM_MAX;
+    }
+}
+#endif
 #define SYS_CRC 0x1E78
 #define SYS_SIZE 0x1E7C
 
@@ -143,6 +183,9 @@ public:
     s8 rno1;         // 0x75
     u8 rno2;
     u8 rno3;
+#ifdef RE4_PSP
+    void* pFileSw;   // list entry of a Separate Ways file (0 = not in the archive)
+#endif
 
     void updateSaveInfo(cCard* c);
     void init(int type, CardArc* data);
@@ -453,6 +496,34 @@ void cCard::inSlotCheck()
 // Rno0 == 2: the save slot list: shows the 20 files' headers (dispSaveInfo through CardID),
 // Up / Down select, A confirms (load / save / overwrite prompt), B exits; a mismatching card
 // serial or a corrupt header marks the file. Dev mode prints the card statistics.
+#ifdef RE4_PSP
+// 1 when save `no` is a readable Separate Ways one (saved in stage 5).
+static int saveIsSw(cCard* c, int slot, int no)
+{
+    u32 f = c->getSlotInfo(slot)->FileInfo[no];
+    SaveInfo* info = (SaveInfo*) c->getSaveInfo((s8) no);
+
+    return (f & 1) && !(f & 2) && info != 0 && (info->room >> 8) == 5;
+}
+
+// 1 when the chosen save belongs to the other scenario than the running game, or than the one chosen in the title menu
+// (PS2 106C4C, 106D54).
+static int otherScenario(cCard* c)
+{
+    int slot = c->getSlotNo();
+    int no = c->getSaveNo();
+    u32 f = c->getSlotInfo(slot)->FileInfo[no];
+
+    if (pSys->language == 0 || !(f & 1) || (f & 2)) {   // the Japanese position table has no entry for the question
+        return 0;
+    }
+    if (pG->Rno0 == 0) {
+        return SysFlagChk(pG, SYS_SEPARATE_WAYS) && !saveIsSw(c, slot, no);
+    }
+    return (pG->stage_no == 5) != (saveIsSw(c, slot, no) != 0);
+}
+#endif
+
 void cCard::dataSelect()
 {
     int i;
@@ -625,6 +696,15 @@ void cCard::dataSelect()
         }
         switch (sel) {
         case 1:
+#ifdef RE4_PSP
+            if (otherScenario(this)) {   // PS2 106BA0: asks once more, the cursor on "No"
+                setMsgWindow(1, 1);
+                cardMesSet(m_aMode == 0 ? MES_DIFF_SCENARIO_LOAD : MES_DIFF_SCENARIO_SAVE, 0, 0x800000);
+                cMes.SetCursor(0, 1);
+                m_Rno1 = 8;
+                break;
+            }
+#endif
             if (m_aMode == 0) {
                 CoreSeCall(0x38, 0, 0, 0, 0);
             } else {
@@ -648,6 +728,26 @@ void cCard::dataSelect()
             break;
         }
         break;
+#ifdef RE4_PSP
+    case 8:   // PS2 106FE8
+        sel = (Key.trg & KEY_B) ? 2 : cMes.GetSelectMessage(0);
+        if (sel == 1) {
+            CoreSeCall(0x38, 0, 0, 0, 0);
+            m_Rno0 = 3;
+            m_Rno1 = 0;
+            m_Rno2 = 0;
+            m_Rno3 = 0;
+            pG->CardLastSelNo = m_SaveNo;
+            pG->card_serial = m_Slot[m_SlotNo].serial;
+            cMes.Clear();
+        } else if (sel == 2) {
+            CoreSeCall(5, 0, 0, 0, 0);
+            m_Rno1 = 1;
+            cMes.Clear();
+            setMsgWindow(1, 0);
+        }
+        break;
+#endif
     }
     m_SaveNo = m_SaveNo < 0 ? 0 : (m_SaveNo > 19 ? 19 : m_SaveNo);
 }
@@ -746,7 +846,11 @@ void cCard::loadMain()
         cardMesSet(MES_LOAD_DONE, 0, 0);   // as the PS2 (107474); the decomp had MES_SAVE_DONE
         memcpy(SD->p8, buf + SAVE_GAME, SAVE_GAME_SIZE);
         memcpy(SD->pC, buf + SAVE_DATA2, SAVE_DATA2_SIZE);
+#ifdef RE4_PSP
+        roomFromCard(SD->p10, buf + SAVE_ROOM);
+#else
         memcpy(SD->p10, buf + SAVE_ROOM, RoomData.getSaveDataSize());
+#endif
         memcpy(SD->p14, buf + SAVE_SSCRN, SscrnDataSize());
         memcpy(SD->p18, buf + SAVE_MERCHANT, MerchantDataSize());
         GameSave.load(pSaveData);
@@ -813,7 +917,11 @@ void cCard::makeSaveData()
     GameSave.save(pSaveData, *(u32*) (buf + SAVE_HDR_MODE));
     memcpy(buf + SAVE_GAME, SD->p8, SAVE_GAME_SIZE);
     memcpy(buf + SAVE_DATA2, SD->pC, SAVE_DATA2_SIZE);
+#ifdef RE4_PSP
+    roomToCard(buf + SAVE_ROOM, SD->p10, pG->stage_no == 5);
+#else
     memcpy(buf + SAVE_ROOM, SD->p10, RoomData.getSaveDataSize());
+#endif
     memcpy(buf + SAVE_SSCRN, SD->p14, SscrnDataSize());
     memcpy(buf + SAVE_MERCHANT, SD->p18, MerchantDataSize());
     *(u32*) (buf + SAVE_HDR_MAGIC) = 0x116;
@@ -1914,6 +2022,9 @@ u32 cCard::getUseMemSize()
         size += 0x10000;
         size += (saveBufSize + 0x1FFF) & ~0x1FFF;
         size += 0x6000;
+#ifdef RE4_PSP
+        size += 0x2000;   // CardID::init: 16 more units
+#endif
     }
     size += 0x10000;
     size += (sysBufSize + 0x1FFF) & ~0x1FFF;
@@ -2209,9 +2320,16 @@ void cCard::MainLoop(int arg)
 
 // Task entry of the card screen: creates the cCard and CardID, loads the language font and the
 // memcard message layouts, runs MainLoop, tears everything down.
+#ifdef RE4_PSP
+int re4_typewriter;   // SYS_TYPEWRITER of the GameCube: its bit is Separate Ways on the PS2
+#endif
 void CardMainTask(int mode)
 {
+#ifdef RE4_PSP
+    re4_typewriter = 1;
+#else
     SysFlagOn(pG, SYS_TYPEWRITER);
+#endif
     pCard = new cCard;
     g_id = new CardID;
     if (pSys->language == 0) {
@@ -2233,7 +2351,11 @@ void CardMainTask(int mode)
     cMes.setLayout(0, 0);
     cMes.setLayout(1, 0);
     cMes.setLayout(2, 0);
+#ifdef RE4_PSP
+    re4_typewriter = 0;
+#else
     SysFlagOff(pG, SYS_TYPEWRITER);
+#endif
     TaskExit();
 }
 
@@ -3386,6 +3508,27 @@ skip:
 }
 
 // Refreshes every list entry from the card's file flags / headers.
+#ifdef RE4_PSP
+static u8 s_rowSw[7];   // rows that show the Separate Ways layout
+
+// Row `i` of the list in the layout of a main game / Separate Ways file. The PS2 keeps both (classes 0x40.. and 0x47..)
+// and shows one; here the row is built again, for the memory.
+static void cardRowKind(CardID* c, int i, u8 sw)
+{
+    ID_CLASS cls = (ID_CLASS) (0x40 + i);
+
+    if (c->pFileSw == 0 || s_rowSw[i] == sw) {
+        return;
+    }
+    s_rowSw[i] = sw;
+    c->m_IdSave.kill(0xFF, cls);
+    c->m_IdSave.set((ID_FILE_HEADER*) (sw ? c->pFileSw : c->pFile), 0xFF, cls, 0xC, 6, 0);
+    ID_UNIT* p = c->m_IdSave.unitPtr(0x15, cls);
+    p->pos0.x = p->pos0.y = p->pos0.z = 0.0f;
+    c->m_IdSave.unitParent(c->m_IdSave.unitPtr((u8) (i + 0x10), IDC_SSCRN_FAR_0), p);
+}
+#endif
+
 void CardID::updateSaveInfo(cCard* pCard)
 {
     int i;
@@ -3405,6 +3548,9 @@ void CardID::updateSaveInfo(cCard* pCard)
         if (no > 19) {
             no -= 20;
         }
+#ifdef RE4_PSP
+        cardRowKind(g_id, i, saveIsSw(pCard, sl, no));
+#endif
         g_id->m_IdSave.unitPtr(0x15, (ID_CLASS) type)->be_flag |= 8;
         f = pCard->getSlotInfo(sl)->FileInfo[no];
         if (f & 1) {
@@ -3434,7 +3580,13 @@ void CardID::init(int type, CardArc* data)
     pFrame = (u8*) (data->ofs[3] + (u32) data);
     pLoadDat = (u8*) (data->ofs[4] + (u32) data);
     pBg = (u8*) (data->ofs[5] + (u32) data);
+#ifdef RE4_PSP
+    pFileSw = data->pad_0[0] >= 7 ? (void*) (data->ofs[6] + (u32) data) : 0;   // PS2 archive: the Separate Ways row
+    memset(s_rowSw, 0, sizeof(s_rowSw));
+    m_IdSave.gameInit(0x110);   // up to 35 units in such a row
+#else
     m_IdSave.gameInit(0x100);
+#endif
     IdTexRoomInit();
     IdTexDataLoad(pTex, TEX_OWNER_ID_EVENT);
     IdSys.kill(0xFF, IDC_TITLE);

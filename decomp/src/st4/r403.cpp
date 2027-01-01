@@ -31,6 +31,10 @@
 #include "TexRender.h"
 #include "db_log.h"
 #include <string.h>
+#ifdef RE4_PSP
+extern "C" void re4_rnd_stir(u32 v);   // game/rnd.cpp: see game/mercenaries.cpp MercSysInitStage
+extern "C" u32 glue_rnd_time(void);
+#endif
 
 
 // Room 4-03 (D:/Bio4/Prog/r403.cpp): the Mercenaries castle; the enemy resets per area, the two
@@ -132,6 +136,9 @@ void R403Init()
     R403MercInit init;
     memset(&init, 0, sizeof(init));
     {
+#ifdef RE4_PSP
+        re4_rnd_stir(glue_rnd_time());
+#endif
         u8 n = Rnd() % 3;
 
         init.m.pos = r403_pos[n];
@@ -210,11 +217,14 @@ static void r403_DuraluminCaseOpened(int no)
     OpenBoxMain(OpenBoxPartsUpXM, 1, -1, no, -1, -1);
 }
 
+#ifdef RE4_PSP
+extern "C" int re4_em_less;  // port/src/psp/room_menu.cpp: fewer enemies alive at once (a choice of this port)
+#endif
 // Resets list entry `no` (chk: only while fewer than 10 enemies are alive); 1 when it was set.
 static int em_reset(int no, int chk)
 {
 #ifdef RE4_PSP   // as the PS2's (st4_0.rel 0x9d88): 7 or 8 alive at most (R403Main), nobody new during the slide
-    if (chk == 1 && r403_work->cnt >= r403_max) {
+    if (chk == 1 && (int)r403_work->cnt >= (int)r403_max - re4_em_less) {
         return 0;
     }
     if (pG->Em_list[no].be_flag & 2) {

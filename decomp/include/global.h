@@ -563,6 +563,7 @@ enum SYS_FLAG {
     SYS_SCREEN_SHOT = 17,
     SYS_NEW_GAME = 18,
     SYS_TYPEWRITER = 19,
+    SYS_SEPARATE_WAYS = 19,   // RE4_PSP: the PS2 uses this bit (0x1000) for Separate Ways; the typewriter mark is re4_typewriter
     SYS_SCISSOR_ON = 20,
     SYS_SCREEN_STOP = 21,
     SYS_CARD_ACCESS = 22,
@@ -1191,6 +1192,15 @@ enum EXT_FLAG {
 #define ScfFlagChk(g, n) FlagBitChk((g)->Scenario_flg, n)
 #define ItfFlagChk(g, n) FlagBitChk((g)->Item_flg, n)
 #define KyfFlagChk(g, n) FlagBitChk((g)->Key_flg, n)
+#ifdef RE4_PSP
+// Separate Ways: the PS2's key array (pG + 0x8220) is longer than Key_flg[2]. Its word 4 (PS2 key numbers 128..159, the
+// ones the stage 5 rooms and their door data use) lives in the last scenario free word, which is saved with the game.
+#define SW_KEY_WORD(g) ((g)->save_free_work[63])
+static inline u32* re4_key_word(u32 no) { return no >= 128 ? &SW_KEY_WORD(pG) : &pG->Key_flg[no >> 5]; }   // below 128: as before
+#define SwKeyChk(n) (SW_KEY_WORD(pG) & (0x80000000u >> ((n) - 128)))
+#define SwKeyOn(n) (SW_KEY_WORD(pG) |= (0x80000000u >> ((n) - 128)))
+#define SwKeyOff(n) (SW_KEY_WORD(pG) &= ~(0x80000000u >> ((n) - 128)))
+#endif
 // Room_flg: the bit numbers are per room, see the R<xxx>_FLAG enum at the top of the room source.
 #define RmfFlagChk(g, n) FlagBitChk((g)->Room_flg, n)
 

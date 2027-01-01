@@ -138,6 +138,9 @@ void cPlayer::weaponRelease()
             EspDataRelease(EFF_WEP19, 1, 1);
             break;
         case 0x1C:
+#ifdef RE4_PSP
+        case 0x30:   // Ada's bowgun
+#endif
             EspDataRelease(EFF_WEP28, 1, 1);
             break;
         }

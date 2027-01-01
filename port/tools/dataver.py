@@ -44,6 +44,11 @@ CHANGES = [
     ("occl", "*", "occluders for every room, not only r101"),
     ("cliptab", "*", "skinned models in fewer pieces (Leon's jacket 188 -> 35): less GE time"),
     ("bgm", "*", "the music of Leon, Ada, Krauser and HUNK in The Mercenaries"),
+    ("conv", "ss/eng/ada_*", "Separate Ways: its title menu, chapter screens, results and Ada's Report"),
+    ("conv", "em/em3f.*,em/em4[0-5].*,em/em4e.*,em/pl10.*,em/pl1a.*,em/wep48.*,em/wep49.*,em/wep50.*,em/wep54.*",
+     "Separate Ways: the files of its enemies and weapons name their code module"),
+    ("bgm", "*", "Separate Ways: the music of its rooms and scenes"),
+    ("movies", "*", "Separate Ways: its movies (r5xx)"),
 ]
 LIST = ".converted"                              # OUT/.converted: "version path" for every file conv.py finished, last line wins
 

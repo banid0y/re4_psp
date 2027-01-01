@@ -28,6 +28,9 @@ struct FREE_EMMINE {
     u8 Bomb_seid;              // 0x069 (0x449)  SndCall block / number of the explosion
     u8 Bomb_seno;              // 0x06A (0x44A)
     u8 EffKindId;           // 0x06B (0x44B)  EspPullCoreKind at creation (trail effect owner)
+#ifdef RE4_PSP
+    u32 Bomb_info;          // bit0: the bolt (type 3) took its explosion from the surface (PS2)
+#endif
 };
 
 #define EMMINE_WK(em) ((FREE_EMMINE*) (((cEmMine*) (em))->free))

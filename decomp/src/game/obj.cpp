@@ -33,6 +33,10 @@
 #include "objSubWep.h"
 #include "objTrolley.h"
 #include "objYagura.h"
+#ifdef RE4_PSP
+#include "objBattery.h"
+#include "obj41.h"
+#endif
 #include "global.h"
 #include "db_log.h"
 #include "va_ppc.h"
@@ -179,6 +183,17 @@ int cObjMgr::construct(cObj* pObj, ID id)
     case ID_PILLAR:
         pObj = new (pObj) cObjPillar();
         break;
+#ifdef RE4_PSP
+    case ID_GON:          // Separate Ways (st5_ps2.cpp)
+        pObj = new (pObj) cObjGon();
+        break;
+    case ID_PL_BATTERY:
+        pObj = new (pObj) cObjBattery();
+        break;
+    case ID_EM3F_TENTACLE:   // the boss em3f's tentacles (obj41.cpp)
+        pObj = new (pObj) cObj41();
+        break;
+#endif
     default:
         if (id > 0x3F) {
 #line 175 "D:/Bio4/Prog/obj.cpp"

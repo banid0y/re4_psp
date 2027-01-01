@@ -36,7 +36,23 @@ struct SsFileWork {
     u32 attr;     // 0x08  MesSet attribute (getMsgAttr)
     u8 layout;    // 0x0C  0..2: cMes layout 7 / 8 / 4
     u8 fileNo;    // 0x0D  1..29 (0 = the terminal log)
+#ifdef RE4_PSP
+    // Separate Ways (PS2 work +0x18 / +0x1C / +0x20)
+    int report;   // Ada's mission directives (files 30..34): the text is in the picture, no message and no page number
+    int voice;    // the music of a directive just picked up is playing
+    u32 strId;    // its SndStrReq handle
+#endif
 };
+
+#ifdef RE4_PSP
+// Separate Ways: the files screen has one category of five files (items 0x106..0x10A), without the radio log row
+#define SW_FILE_CAT 3
+#define FILE_MAX 34
+#define IS_SW() SysFlagChk(pG, SYS_SEPARATE_WAYS)
+static int swFileRow2No(int row);
+#else
+#define FILE_MAX 29
+#endif
 
 // The widget classes (SsFileInit / SsFileMain / FileSelect / MessageDisplay) are declared in ss_main.h.
 
@@ -53,7 +69,11 @@ void dispFileList(SUB_SCREEN* wk, int n);
 // ss_main.cpp
 
 // files per category
+#ifdef RE4_PSP
+int fileNum[4] = {13, 11, 8, 5};   // the fourth: Separate Ways (PS2 1498)
+#else
 int fileNum[3] = {13, 11, 8};
+#endif
 // message numbers of every page (unreferenced)
 u16 filePageTbl[29][8] = {
     {0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x1F, 0x0},
@@ -87,7 +107,7 @@ u16 filePageTbl[29][8] = {
     {0x8A, 0x8A, 0x8A, 0x8A, 0x8A, 0x8A, 0x8A, 0x0},
 };
 // per file: message number of page 0, colour, attribute type, layout
-u8 fileInfo[29][4] = {
+u8 fileInfo[FILE_MAX][4] = {
     {0x00, 0x00, 0x02, 0x01}, {0x05, 0x00, 0x01, 0x00}, {0x0C, 0x00, 0x02, 0x01}, {0x10, 0x00, 0x01, 0x00},
     {0x15, 0x00, 0x01, 0x00}, {0x17, 0x00, 0x01, 0x00}, {0x1C, 0x00, 0x01, 0x00}, {0x22, 0x00, 0x01, 0x00},
     {0x26, 0x00, 0x02, 0x01}, {0x2B, 0x00, 0x01, 0x00}, {0x32, 0x00, 0x01, 0x00}, {0x37, 0x00, 0x01, 0x00},
@@ -96,18 +116,25 @@ u8 fileInfo[29][4] = {
     {0x6C, 0x00, 0x01, 0x00}, {0x74, 0x00, 0x01, 0x00}, {0x78, 0x00, 0x01, 0x00}, {0x7F, 0x00, 0x01, 0x00},
     {0x81, 0x00, 0x01, 0x00}, {0x85, 0x00, 0x01, 0x00}, {0x8C, 0x00, 0x01, 0x00}, {0x90, 0x00, 0x01, 0x00},
     {0x96, 0x00, 0x01, 0x00},
+#ifdef RE4_PSP   // Separate Ways' five mission directives (PS2 38230 + 29 * 4; the message is a placeholder, never shown)
+    {0x9C, 0x00, 0x01, 0x00}, {0x9C, 0x00, 0x01, 0x00}, {0x9C, 0x00, 0x01, 0x00}, {0x9C, 0x00, 0x01, 0x00},
+    {0x9C, 0x00, 0x01, 0x00},
+#endif
 };
 // pages per file, per language (only columns 0 / 1 are used: JP / others)
-u8 fileMsgNum[29][6] = {
+u8 fileMsgNum[FILE_MAX][6] = {
     {5, 5, 5, 5, 5, 5}, {6, 7, 6, 6, 6, 6},  {4, 4, 4, 4, 4, 4}, {5, 5, 5, 5, 5, 5}, {2, 2, 2, 2, 2, 2},
     {5, 5, 5, 5, 5, 5}, {6, 6, 6, 6, 6, 6},  {4, 4, 4, 4, 4, 4}, {5, 5, 5, 5, 5, 5}, {6, 7, 6, 6, 6, 6},
     {5, 5, 5, 5, 5, 5}, {4, 4, 4, 4, 4, 4},  {4, 4, 4, 4, 4, 4}, {4, 7, 4, 4, 4, 4}, {6, 10, 6, 6, 6, 6},
     {7, 8, 7, 7, 7, 7}, {5, 5, 5, 5, 5, 5},  {5, 6, 5, 5, 5, 5}, {4, 4, 4, 4, 4, 4}, {4, 5, 4, 4, 4, 4},
     {6, 8, 6, 6, 6, 6}, {4, 4, 4, 4, 4, 4},  {6, 7, 6, 6, 6, 6}, {2, 2, 2, 2, 2, 2}, {5, 4, 5, 5, 5, 5},
     {5, 7, 5, 5, 5, 5}, {4, 4, 4, 4, 4, 4},  {4, 6, 4, 4, 4, 4}, {5, 6, 5, 5, 5, 5},
+#ifdef RE4_PSP   // PS2 382B8 + 29 * 6
+    {1, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 1, 1},  {1, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 1, 1},
+#endif
 };
 // picture pages per file: count, then the first page of every picture (JP / others)
-u8 fileTplJpn[29][8] = {
+u8 fileTplJpn[FILE_MAX][8] = {
     {5, 1, 2, 3, 4, 5, 0, 0}, {2, 1, 5, 0, 0, 0, 0, 0}, {4, 1, 2, 3, 4, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
     {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {2, 1, 5, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
     {5, 1, 2, 3, 4, 5, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
@@ -116,8 +143,12 @@ u8 fileTplJpn[29][8] = {
     {2, 1, 4, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
     {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
     {1, 1, 0, 0, 0, 0, 0, 0},
+#ifdef RE4_PSP   // PS2 38388 / 38498 + 29 * 8
+    {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
+    {1, 1, 0, 0, 0, 0, 0, 0},
+#endif
 };
-u8 fileTplEng[29][8] = {
+u8 fileTplEng[FILE_MAX][8] = {
     {5, 1, 2, 3, 4, 5, 0, 0}, {2, 1, 5, 0, 0, 0, 0, 0}, {4, 1, 2, 3, 4, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
     {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {2, 1, 5, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
     {5, 1, 2, 3, 4, 5, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
@@ -126,6 +157,10 @@ u8 fileTplEng[29][8] = {
     {2, 1, 4, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
     {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
     {1, 1, 0, 0, 0, 0, 0, 0},
+#ifdef RE4_PSP   // PS2 38388 / 38498 + 29 * 8
+    {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0},
+    {1, 1, 0, 0, 0, 0, 0, 0},
+#endif
 };
 
 // One-element array: the in-struct store keeps the following `state++` load below it and stops cse
@@ -145,6 +180,9 @@ static int file_tpl_h = 0x150;
 
 static int file_read_req;
 static int file_tpl_req;
+#ifdef RE4_PSP
+static int file_tpl_ng;   // PSP port: the picture could not be read, nothing to draw
+#endif
 u8* fileLogMes[32];
 
 // Page count of file `no` (0-based) for the current language (fileMsgNum: Japanese / other).
@@ -152,6 +190,11 @@ int getMsgNum(int no)
 {
     int ret;
 
+#ifdef RE4_PSP
+    if (no < 0 || no >= FILE_MAX) {
+        return 1;
+    }
+#endif
     if (pSys->language == 0) {
         ret = fileMsgNum[no][0];
     } else {
@@ -187,6 +230,11 @@ int getTplName(int no, u32 page)
     int i;
     int n;
 
+#ifdef RE4_PSP
+    if (no < 0 || no >= FILE_MAX) {
+        return 1;   // PS2 1914: the radio log (no = -1) has one picture
+    }
+#endif
     if (pSys->language == 0) {
         n = fileTplJpn[no][0];
         for (i = 0; i < n; i++) {
@@ -324,9 +372,14 @@ void SsFileInit::move(SUB_SCREEN* wk)
 }
 
 // File number 1..29 of a file item id (0xAC..0xB7 -> 1..12, 0x48..0x50 -> 13..21, 0xF4..0xFD ->
-// 22..31); 0 for other items.
+// 22..31); 0 for other items. Separate Ways: 0x106..0x10A -> 30..34 (PS2 1F80).
 int fileId2No(u16 id)
 {
+#ifdef RE4_PSP
+    if (id >= 0x106 && id <= 0x10A) {
+        return id - 0xE8;
+    }
+#endif
     if (id >= 0xAC && id <= 0xB7) {
         return id - 0xAB;
     }
@@ -342,6 +395,11 @@ int fileId2No(u16 id)
 // Inverse of fileId2No: the item id of file number `no`.
 u16 fileNo2Id(int no)
 {
+#ifdef RE4_PSP
+    if (no >= 30 && no <= 34) {
+        return no + 0xE8;
+    }
+#endif
     if (no <= 0xC) {
         return no + 0xAB;
     }
@@ -370,9 +428,51 @@ int fileNo(int cat, int no)
     case 2:
         ret = no + 0x16;
         break;
+#ifdef RE4_PSP
+    case SW_FILE_CAT:
+        ret = swFileRow2No(no);
+        break;
+#endif
     }
     return ret;
 }
+
+#ifdef RE4_PSP
+// Separate Ways: file number of list row `row` (0..4). The PS2 sorts the owned directives by the order they were
+// found (cItem::lv8[0]) and leaves the empty rows at the end (1578 / 1730); 0 = empty row.
+static int swFileRow2No(int row)
+{
+    int no[5];
+    int key[5];
+    int n = 0;
+    int i;
+    int j;
+
+    for (i = 0; i < 5; i++) {
+        cItem* p = ItemMgr.search(fileNo2Id(30 + i));
+        if (p == 0) {
+            continue;
+        }
+        for (j = n; j > 0 && key[j - 1] > p->lv8[0]; j--) {
+            key[j] = key[j - 1];
+            no[j] = no[j - 1];
+        }
+        key[j] = p->lv8[0];
+        no[j] = 30 + i;
+        n++;
+    }
+    if (row < 0 || row >= n) {
+        return 0;
+    }
+    return no[row];
+}
+
+// Opens file `no` (1..FILE_MAX) in the work of the reader.
+static void fileWorkReport(SsFileWork* fw, int no)
+{
+    fw->report = no >= 30;   // PS2 1FE0
+}
+#endif
 
 // Builds the files screen: FileSelect <-> MessageDisplay widgets, the archive's id textures and
 // unit groups (0x19 list, 0x1D/0x1E message frame), lights, the 0x20000-byte picture TPL buffer
@@ -406,14 +506,36 @@ void SsFileMain::init(SUB_SCREEN* wk)
     sscrnMainMenuInit(wk, 0);
     state = 0;
 #line 623 "D:/Bio4/Prog/ss_file.cpp"
+#ifdef RE4_PSP
+    wk->file = (SsFileWork*) MEM_ALLOC(sizeof(SsFileWork), 1, 13);
+    wk->file->report = 0;
+    wk->file->voice = 0;
+    wk->file->strId = 0;
+#else
     wk->file = (SsFileWork*) MEM_ALLOC(0x10, 1, 13);
+#endif
     wk->file->mode = 0;
     wk->file->cat = 0;
+#ifdef RE4_PSP
+    if (IS_SW()) {
+        wk->file->cat = SW_FILE_CAT;   // PS2 2000
+    }
+#endif
     wk->file->scroll = 0;
     wk->file->cursor = 0;
 #line 629 "D:/Bio4/Prog/ss_file.cpp"
     wk->pTplDat = MEM_ALLOC(0x20000, 1, 13);
     cMes.setLayout(0, LAYOUT_SUBSCRN);
+#ifdef RE4_PSP
+    if (wk->open_flag == 0x40 && fileId2No(wk->get_item_id) == 0) {
+        // PSP port: not a file this screen knows: keep the item and show the list
+        ItemMgr.get(wk->get_item_id, 0);
+        wk->item_get_flag = 1;
+        cur = sel;
+        sndWait = 0;
+        return;
+    }
+#endif
     if (wk->open_flag == 0x40) {
         int no = fileId2No(wk->get_item_id);
         ItemMgr.get(wk->get_item_id, 0);
@@ -431,6 +553,14 @@ void SsFileMain::init(SUB_SCREEN* wk)
             wk->file->page = 0;
             wk->file->cursor = 1;
             wk->file->fileNo = no;
+#ifdef RE4_PSP
+            fileWorkReport(wk->file, no);
+            if (wk->file->report) {   // PS2 2594
+                wk->file->cursor = 0;
+                wk->file->voice = 1;
+                wk->file->strId = SndStrReq(0, 0x44, 0x80000003, 0, 0, 0.0f);
+            }
+#endif
         }
         cur = disp;
         cur->init(wk);
@@ -582,6 +712,11 @@ void dispFileList(SUB_SCREEN* wk, int n)
     cMes.setFontSize(4, file_title_w[1], file_title_h[1]);
     cMes.setLineGap(4, 0);
     cMes.setFontGap(4, file_title_space[3]);
+#ifdef RE4_PSP
+    if (fw->cat == SW_FILE_CAT) {
+        cMes.MesSet(0x40, x, y, 0x20081, 4, 8, 3);   // "Mission Info" (PS2 2E50)
+    } else
+#endif
     cMes.MesSet(fw->cat + 3, x, y, 0x20081, 4, 8, 3);
     for (i = top; i < top + n; i++, k++) {
         int id = 0;
@@ -595,6 +730,16 @@ void dispFileList(SUB_SCREEN* wk, int n)
                 IdSub.unitPtr(1, IDC_SSCRN_FAR_1)->pos0 = c->pos0;
             }
         }
+#ifdef RE4_PSP
+        if (fw->cat == SW_FILE_CAT) {   // no radio log row (PS2 2F98)
+            int no = fileNo(fw->cat, i);
+            if (no == 0) {
+                continue;
+            }
+            col = 8;
+            id = fileNo2Id(no);
+        } else
+#endif
         if (i == 0) {
             col = 9;
             if (OpeGetMdtNo() != 0x18) {
@@ -617,7 +762,11 @@ void dispFileList(SUB_SCREEN* wk, int n)
         cMes.setFontSize(slot, file_name_w[1], file_name_h[1]);
         cMes.setFontGap(slot, file_name_space[3]);
         cMes.setLineGap(slot, 0);
+#ifdef RE4_PSP
+        if (i == 0 && fw->cat != SW_FILE_CAT) {
+#else
         if (i == 0) {
+#endif
             cMes.MesSet(2, x, y, 0x20081, slot, col, 3);
         } else {
             cMes.MesSet(id, x, y, 0x20088, slot, col, 4);
@@ -641,6 +790,12 @@ void FileSelect::move(SUB_SCREEN* wk)
     switch (fw->mode) {
     case 0:
         if (sscrnKey2Game(wk)) {
+#ifdef RE4_PSP
+            if (fw->voice) {   // PS2 31A4
+                SndStrReq(fw->strId, 4, 200, 0);
+                fw->voice = 0;
+            }
+#endif
             state = 1;
             return;
         }
@@ -656,6 +811,11 @@ void FileSelect::move(SUB_SCREEN* wk)
             SndCall(0, 0x20, 0, 0, 0, 0);
             return;
         }
+#ifdef RE4_PSP
+        if (IS_SW()) {   // PS2 3240: its one category
+            return;
+        }
+#endif
         {
             s8 old = fw->cat;
             if (Key.rep & 0x08000000) {
@@ -689,6 +849,25 @@ void FileSelect::move(SUB_SCREEN* wk)
         }
         if (Key.trg & 0x80000000) {
             int ok = 0;
+#ifdef RE4_PSP
+            if (fw->cat == SW_FILE_CAT) {   // PS2 3454
+                int no = fileNo(fw->cat, fw->cursor);
+                if (no != 0) {
+                    u8* p = fileInfo[no - 1];
+                    cMes.Clear();
+                    MesData.registData(2, (u8*) SS_ARC_PTR(wk->pFileDat, 5));
+                    ok = 1;
+                    fw->msgBase = p[0];
+                    fw->x7 = p[1];
+                    fw->attr = getMsgAttr(p[2]);
+                    fw->layout = p[3];
+                    fw->pageNum = getMsgNum(no - 1);
+                    fw->page = 0;
+                    fw->fileNo = no;
+                    fileWorkReport(fw, no);
+                }
+            } else
+#endif
             if (fw->cursor > 0) {
                 if (ItemMgr.search(fileNo2Id(fileNo(fw->cat, fw->cursor)))) {
                     int no;
@@ -785,6 +964,12 @@ void MessageDisplay::init(SUB_SCREEN* wk)
         break;
     }
     fw = wk->file;
+#ifdef RE4_PSP
+    file_tpl_ng = 0;
+    if (fw->report) {   // PS2 3A68: the picture is the whole page; 40B4 hides the page number
+        IdSub.unitPtr(0xFC, IDC_SSCRN_CKPT_2)->be_flag &= ~8;
+    } else
+#endif
     cMes.MesSet(fw->msgBase + fw->page, x, y, fw->attr, 0, fw->x7, 4);
     IdSub.unitPtr(0, IDC_SSCRN_CKPT_1)->be_flag |= 8;
     IdSub.unitPtr(0, IDC_SSCRN_CKPT_2)->be_flag |= 8;
@@ -822,6 +1007,11 @@ void MessageDisplay::move(SUB_SCREEN* wk)
         }
         if (Key.trg & 0x80000000) {
             s8 c = fw->cursor;
+#ifdef RE4_PSP
+            if (fw->report) {
+                c = 1;   // row 0 is the radio log in the main game only
+            }
+#endif
             if (c == 0) {
                 cMes.WaitEnd(0);
                 if (cMes.GetMesStatus(c) & 2) {
@@ -874,7 +1064,11 @@ void MessageDisplay::move(SUB_SCREEN* wk)
         if (cur != nxt || tplFirst == 1) {
             tplState = 1;
         }
+#ifdef RE4_PSP
+        if (tplFirst == 0 && nxt != 0xFFFF && file_tpl_ng == 0) {
+#else
         if (tplFirst == 0 && nxt != 0xFFFF) {
+#endif
             ss_Draw_tpl(wk->pTplDat, 0, file_tpl_x, file_tpl_y, file_tpl_w, file_tpl_h, 0x13, 3);
         }
         break;
@@ -886,7 +1080,11 @@ void MessageDisplay::move(SUB_SCREEN* wk)
             // The request slot's address is taken before the sprintf (`lis` in a callee-saved
             // register across the three calls): a plain `x = call()` expands the call first.
             int* pReq = &file_tpl_req;
+#ifdef RE4_PSP
+            sprintf(file_tpl_name, "SS/___/f%02dA.tpl", fw->report ? no + 21 : no);   // PS2 3EFC: f51a..f55a
+#else
             sprintf(file_tpl_name, "SS/___/f%02dA.tpl", no);
+#endif
             setLangExt3(file_tpl_name + 3);
             file_tpl_name[10] = nxt + 0x60;
 #line 1338 "D:/Bio4/Prog/ss_file.cpp"
@@ -895,7 +1093,13 @@ void MessageDisplay::move(SUB_SCREEN* wk)
         tplState = 2;
         break;
     case 2:
+#ifdef RE4_PSP
+        int stat;
+        if ((stat = Dvd.ReadCheck(file_tpl_req, 0, 0, 0)) != 0) {
+            file_tpl_ng = stat < 0;
+#else
         if (Dvd.ReadCheck(file_tpl_req, 0, 0, 0)) {
+#endif
             tplFirst = 0;
             tplState = 0;
         } else if (cur != nxt) {

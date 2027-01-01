@@ -886,8 +886,8 @@ int cEmWrap::isNormalGanade()
     if (isAlive() == 1) {
         u8 id = pEm->id;
 
-        if (id > 0xF) {
-            if (id <= 0x20) {
+        if (IsGanado(id)) {
+            {
                 if (id == 0x18) {
                     return 0;
                 }

@@ -129,6 +129,35 @@ void PlClothMoveAda3(cModel* pl, CLOTH_INFO* ribbon, CLOTH_INFO* dress, CLOTH_IN
 {
 }
 
+#ifdef RE4_PSP
+// Separate Ways (PS2 cPlAda ctor): the grapple gun's model and motions (game/st5_ps2.cpp, SceAdaHookShot).
+void WireSetMod(u32 bin, u32 tpl);
+void WireSetMot(int id, u32 m0, u32 m1, u32 m2, u32 m3, u32 m4, u32 m5, u32 m6, u32 m7);
+void WireSetMotInit();
+
+static inline u32 adaWireArc(PlArc* arc, int no) { return arc->ofs[no] != 0 ? (u32) PL_ARC_PTR(arc, no) : 0; }
+
+static void adaWireSet(PlArc* arc)
+{
+    // gun model, its texture, four gun motions, four player motions; pl0b / pl0c (and the rooms, which name entry
+    // 146) have them from 141 on, pl02 from 142: the texture's magic tells which.
+    int n = 141;
+    u32 tpl = adaWireArc(arc, n + 1);
+
+    if (tpl == 0 || *(u32*) tpl != 0x0020AF30) {
+        n++;
+        tpl = adaWireArc(arc, n + 1);
+        if (tpl == 0 || *(u32*) tpl != 0x0020AF30) {
+            return;   // an archive without the gun
+        }
+    }
+    WireSetMod(adaWireArc(arc, n), tpl);
+    WireSetMot(0, adaWireArc(arc, n + 6), adaWireArc(arc, n + 2), adaWireArc(arc, n + 7), adaWireArc(arc, n + 3),
+               adaWireArc(arc, n + 8), adaWireArc(arc, n + 4), adaWireArc(arc, n + 9), adaWireArc(arc, n + 5));
+    WireSetMotInit();
+}
+#endif
+
 // Builds Ada: the cPlayer work init (init0), the model set, the equipped weapon module
 // (weaponRelease / weaponLoad / weaponInit), the routine init (init1), the event motions, the
 // player effects (archive 0x1A as group 3), startUp; costume 1 gets a permanent effect 0x59 on the
@@ -145,6 +174,9 @@ cPlAda::cPlAda()
     init1();
     setMotion();
     arc = pG->pPlayer;
+#ifdef RE4_PSP
+    adaWireSet(arc);
+#endif
     EspDataLoad((u32) PL_ARC_PTR(arc, 0x1A), EFF_PL00, 0);
     startUp();
     if (pG->pl_costume == 1) {
@@ -214,9 +246,13 @@ void cPlAda::setModel()
     info->be_flag |= 0x40;
     addModel(info);
 #ifdef RE4_PSP
-    info = ModInfoMgr.create(PL_ARC(0xE), PL_ARC(5));  // the PS2 body has one more part (pl02.rel 0x8e4)
+    // the PS2 body has one more part, her knife (pl02.rel 0x8e4), kept in Body->m_pKnife (0x918) so that setKnife
+    // shows it only while she uses it. Without the pointer it stayed in her hand beside the pistol (2026-12-31).
+    info = ModInfoMgr.create(PL_ARC(0xE), PL_ARC(5));
     if (VALID_PTR(info)) {
         addModel(info);
+        Body->m_pKnife = info;
+        Body->setKnife(false);  // as cPlLeon::setModel; the PS2 hides it with the first routine
     }
 #endif
     TevScaleGroup = 1;
@@ -224,6 +260,13 @@ void cPlAda::setModel()
     setRightHand(0);
     setLeftHand(0);
 }
+
+// Texture of the hands; the Separate Ways costume (3) has its own.
+#ifdef RE4_PSP
+#define ADA_HAND_TPL (pG->pl_costume == 3 ? 0x10 : 5)
+#else
+#define ADA_HAND_TPL 5
+#endif
 
 // Right hand model: 1 = the weapon module's hand (Body->pWepHand), 0 and 2..9 = the bare hand
 // (0x11), any other value is a model data pointer; replaces Body->pRight.
@@ -252,11 +295,16 @@ void cPlAda::setRightHand(int no)
     case 1:
         data = Body->pWepHand;
         break;
+#ifdef RE4_PSP   // pl02.rel A14: the hand that holds the knife when Saddler has caught her (em3f)
+    case 11:
+        data = PL_ARC(0x19);
+        break;
+#endif
     default:
         data = (void*) no;
         break;
     }
-    if ((info = ModInfoMgr.create(data, PL_ARC(5))) != 0) {
+    if ((info = ModInfoMgr.create(data, PL_ARC(ADA_HAND_TPL))) != 0) {
         addModel(info);
         Body->m_pHandR = info;
         Body->pRightData = data;
@@ -291,13 +339,28 @@ void cPlAda::setLeftHand(u32 no)
     case 4:
         data = PL_ARC(0x15);
         break;
+#ifdef RE4_PSP   // as the PS2's pl02.rel
+    case 5:
+        data = PL_ARC(0x16);
+        break;
+    case 7:
+        data = PL_ARC(0x97);
+        break;
+    case 8:
+        data = PL_ARC(0x17);
+        break;
+    case 3:
+    case 6:   // no hand of this number: the bare one
+        data = PL_ARC(0x12);
+        break;
+#endif
     default:
         data = (void*) no;
         break;
     }
     Body->oldLhandNo = Body->nowLhandNo;
     Body->nowLhandNo = no;
-    info = ModInfoMgr.create(data, PL_ARC_PTR(pG->pPlayer, 5));
+    info = ModInfoMgr.create(data, PL_ARC_PTR(pG->pPlayer, ADA_HAND_TPL));
     if (info == 0) {
         pLog->err(0, 0, "cPlLeon::setLeftHand() ModInfoMgr.create() failed");
     } else {

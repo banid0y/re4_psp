@@ -125,7 +125,7 @@ void GXCopyDisp(void *dst, u8 clear)
     GX_ENTER();
     (void)dst;
     /* the game's GXDrawDone usually closed the frame already: a short list of its own */
-    if ((osd_on || menu_label[0]) && !nr_draw_id_on) {
+    if ((osd_on || menu_label[0] || panel_n) && !nr_draw_id_on) {
         frame_begin();
         imm_leave();
         osd_draw();

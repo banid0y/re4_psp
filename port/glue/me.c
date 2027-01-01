@@ -209,6 +209,7 @@ static int is_emulator(void)
 int snd_mix_on_me(int on);
 void me_worker_reboot(void);
 static MefwRequest mefw;
+static int saved_boot_ok; /* MEFW_SAVE worked: the firmware's ME can be started again */
 static volatile int want_firmware, firmware_state; /* firmware_state: 1 = the firmware has the ME, -1 = failed */
 
 /* one job of the kernel helper (port/devtest/mefw); bounded, 0 = ok */
@@ -365,7 +366,7 @@ void me_init(void)
         u32 t0 = sceKernelGetSystemTimeLow(), dt = 0;
         glue_log("me: saving the firmware's boot code\n");
         glue_log_flush();
-        run_mefw(MEFW_SAVE); /* before the library replaces the firmware's sleep handler */
+        saved_boot_ok = run_mefw(MEFW_SAVE) >= 0; /* before the library replaces the firmware's sleep handler */
         glue_log("me: starting the worker\n");
         glue_log_flush();
         int rc = me_worker_boot(&ctl);
@@ -710,6 +711,22 @@ int me_pose_open(void)
     return pose_enabled && me_mode;
 }
 
+/* The room menu's switch (src/psp/room_menu.cpp), between frames: flip 1 = the other state, 2 = on, 3 = off.
+ * Returns 1 on, 0 off, -1 no ME worker (nothing to switch). */
+int glue_me_pose_switch(int flip)
+{
+    if (pose_enabled < 0) {
+        me_pose_open();
+    }
+    if (flip) {
+        extern u32 re4_r2off; /* gx/renderer_state.inl: 0x10000000 = the enemies' poses wait for one batch (motion.cpp) */
+        pose_enabled = flip == 1 ? !pose_enabled : flip == 2;
+        re4_r2off = pose_enabled ? re4_r2off | 0x10000000u : re4_r2off & ~0x10000000u;
+        glue_log("mepose: switched %s from the room menu (mode %d)\n", pose_enabled ? "on" : "off", me_mode);
+    }
+    return me_mode ? pose_enabled : -1;
+}
+
 void me_pose_add(void *model, u32 model_bytes, void *parts, u32 parts_bytes)
 {
     MePoseBatch *b = &pose_batch;
@@ -896,6 +913,11 @@ void me_exit(void)
     if (!me_worker) {
         return;
     }
+    glue_log("me: exit: mixer to the CPU\n");
+    glue_log_flush();
+    int mixer = snd_mix_on_me(0); /* as give_me_away: the mixer stops using the worker first */
+    glue_log("me: exit: mixer %s, draining\n", mixer ? "moved" : "did not answer");
+    glue_log_flush();
     me_drain();
     /* cached + written back: a later eviction of ctl's CPU line keeps quit = 1 */
     ctl.quit = 1;
@@ -906,6 +928,18 @@ void me_exit(void)
         sceKernelDelayThread(100);
     }
     glue_log("me: worker exit %s\n", CTL_U->quit_ack ? "acknowledged" : "timeout");
+    /* Leaving the game: the firmware gets its ME program and its sleep handler back, as for a movie (give_me_away).
+     * Without this the kernel's "SceMeRpc" handler still pointed into the game, which is unloaded next, and the
+     * firmware's ME program was not running: on a PSP Go (6.61 ARK-4) HOME -> Exit ended in a power off (2026-12-31). */
+    glue_log_flush();
+    if (me_mode == 1 && CTL_U->quit_ack && saved_boot_ok && mixer) {
+        me_mode = 2; /* the game's threads still run for a moment: their jobs go to the CPU */
+        glue_log("me: exit: giving the ME back to the firmware\n");
+        glue_log_flush();
+        int r = run_mefw(MEFW_FIRMWARE);
+        glue_log("me: exit: firmware has the ME: %s (%08x)\n", r >= 0 ? "yes" : "NO", (unsigned)r);
+        glue_log_flush();
+    }
     me_worker = 0;
     me_mode = 0;
 }

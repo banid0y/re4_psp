@@ -682,6 +682,12 @@ void Message::init(int no, int px, int py, u32 attr, int col, MessageFont* pFont
     }
     if (m_pMes == NULL) {
         m_pMes = MesData.getAddr(0, 0);
+#ifdef RE4_PSP
+        if (m_pMes == NULL) {   // a room with no messages at all (r530): an empty one
+            static u16 none[2] = {0, 1};
+            m_pMes = none;
+        }
+#endif
         pLog->err(0, 0, "Message::init() Msg[%02d] Address Error", no);
     }
     m_ot_type = 0x15;

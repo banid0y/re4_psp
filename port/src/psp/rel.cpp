@@ -42,6 +42,28 @@ extern "C" int re4_rel_link(OSModuleHeader *m, void *bss)
     return 1;
 }
 
+// The PS2-only modules (Separate Ways enemies, Ada's weapons) have no REL image in their converted archive: a static header by name, 0 = not linked in.
+extern "C" OSModuleHeader *re4_rel_stub(const char *name)
+{
+    static OSModuleHeader hdr[24];   // one per module, kept: the epilog is read from it at the release
+    for (const Re4RelEntry *e = re4_rel_table; e->name; e++) {
+        const char *a = e->name, *b = name;
+        while (*a && *a == *b) a++, b++;
+        if (*a == *b) {
+            for (int i = 0; i < 24; i++) {
+                OSModuleHeader *h = &hdr[i];
+                if (h->info.id == 0 || h->info.id == (u32) e->id) {
+                    __builtin_memset(h, 0, sizeof(*h));
+                    h->info.id = e->id;
+                    return h;
+                }
+            }
+        }
+    }
+    OSReport("re4_rel_stub: no module %s\n", name);
+    return 0;
+}
+
 extern "C" int re4_rel_unlink(OSModuleHeader *m)
 {
     (void)m;

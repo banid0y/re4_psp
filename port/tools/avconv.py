@@ -31,7 +31,14 @@ def convert_one(name, sfd, out_dir, tmp):
     with open(src, "wb") as f:
         f.write(sfd)
     ff = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", src]
-    subprocess.run(ff + ["-map", "0:a:0", "-ar", "44100", "-ac", "2", "-f", "s16le", raw], check=True)
+    if b"audio" in subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", src],
+                                  capture_output=True).stdout:
+        subprocess.run(ff + ["-map", "0:a:0", "-ar", "44100", "-ac", "2", "-f", "s16le", raw], check=True)
+    else:                                        # r517s02 (Separate Ways) has no sound: as long a silence
+        n = subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets",
+                            "-of", "csv=p=0", src], capture_output=True, text=True, check=True).stdout
+        with open(raw, "wb") as f:
+            f.write(bytes(4 * int(int(n.strip().strip(",")) * 44100 * 1001 / 30000)))
     subprocess.run([sndconv.SNDCONV_BIN, "--vgs", os.path.join(out_dir, name + ".vgs"), "4294967295", "0", raw],
                    check=True, stdout=subprocess.DEVNULL)
     subprocess.run(ff + ["-map", "0:v:0", "-vf", VIDEO_FILTER] + X264 + ["-f", "h264", es], check=True)

@@ -2072,10 +2072,7 @@ void emRockRunDownCk(cEmRock* pEm)
         if (!e->isAlive()) {
             continue;
         }
-        if (e->id <= 0xF) {
-            continue;
-        }
-        if (e->id > 0x20) {
+        if (!IsGanado(e->id)) {
             continue;
         }
         if (e->hp <= 0) {
@@ -2143,10 +2140,7 @@ void emRockPushCk(cEmRock* pEm, int frame)
         if (!e->isAlive()) {
             continue;
         }
-        if (e->id <= 0xF) {
-            continue;
-        }
-        if (e->id > 0x20) {
+        if (!IsGanado(e->id)) {
             continue;
         }
         if (e->set != 0x1C) {

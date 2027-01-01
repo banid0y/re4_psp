@@ -149,6 +149,11 @@ void cObjHandGre::setMotion(cPlayer* pl)
     }
     if (bulletNum()) {
         hand = WEP_ARC_PTR(0x7);
+#ifdef RE4_PSP   // the hand in the Separate Ways costume (PS2)
+        if (pG->pl_costume == 3) {
+            hand = WEP_ARC_PTR(0x29);
+        }
+#endif
     } else {
         hand = PL_ARC_PTR(pG->pPlayer, 0x11);
     }

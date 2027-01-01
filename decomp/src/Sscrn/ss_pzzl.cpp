@@ -2506,7 +2506,11 @@ void PieceCommand::move(SUB_SCREEN* wk)
                 break;
             }
             case 4:
+#ifdef RE4_PSP   // sscrn.rel 24F44
+                if (pSUB && ((cModel*) pSUB)->id == 3 && !SysFlagChk(pG, SYS_SEPARATE_WAYS)) {
+#else
                 if (pSUB && ((cModel*) pSUB)->id == 3) {
+#endif
                     mode = 1;
                     subSel = 0;
                     SndCall(0, 4, 0, 0, 0, 0);

@@ -406,6 +406,55 @@ ReadFile EmFileTbl_Klauser[64] = {
 // become "em*.drs"): to `addr`, or to a new allocation (grown to `size` if smaller) when addr is
 // NULL; the REL part after the data offset at +4 is copied out when it does not fit. Sleeps on the
 // scenario task if inside it. Fills `m`; returns 1 on success.
+#ifdef RE4_PSP
+// PS2 (EmFileTbl 328458, EmFileTbl_Ada 3286d8): with Ada the Ganados and a few others come from archives of their own
+// (ema*), and ids 3f..4e are Separate Ways enemies. Names instead of FileTbl numbers (ReadFile is a byte and the
+// table is full). `mod` gets the module for archives without a REL image.
+extern "C" OSModuleHeader* re4_rel_stub(const char* name);
+static const char* emPs2File(int id, char* mod)
+{
+    static char buf[4][16];   // the DVD queue may still hold the pointer of the previous load
+    static int turn;
+    char* name = buf[turn++ & 3];
+    const char* ada = NULL;
+
+    if (id == 2 && pG->pl_type != 2) {
+        sprintf(mod, "pl10");
+        return "em/pl10.drs";
+    }
+    if (pG->pl_type == 2) {
+        switch (id) {
+        case 0x02: sprintf(mod, "pl1a"); return "em/pl1a.drs";
+        case 0x10: ada = "a0"; break;
+        case 0x11: ada = "a1"; break;
+        case 0x12: ada = "a2"; break;
+        case 0x13: ada = "a3"; break;
+        case 0x14: ada = "a4"; break;
+        case 0x15: ada = "a5"; break;
+        case 0x17: ada = "a7"; break;
+        case 0x19: ada = "a9"; break;
+        case 0x1A: ada = "aa"; break;
+        case 0x1B: ada = "ab"; break;
+        case 0x1E: ada = "ae"; break;
+        case 0x2B: ada = "71"; break;
+        }
+    }
+    if (ada == NULL && id != 0x3F && !(id >= SW_EM(0x40) && id <= SW_EM(0x45)) && id != SW_EM(0x4E)) {
+        return NULL;
+    }
+    if (id >= SW_EM(0x40)) {
+        id -= 0x30;   // PS2 number, the one in the file names
+    }
+    sprintf(mod, "em%02x", id);
+    if (ada != NULL) {
+        sprintf(name, "em/em%s.drs", ada);
+    } else {
+        sprintf(name, "em/em%02x.drs", id);
+    }
+    return name;
+}
+#endif
+
 int readEmData(MODULE_DAT* m, int id, void* addr, u32 size)
 {
     DVD_READINFO info;
@@ -420,6 +469,15 @@ int readEmData(MODULE_DAT* m, int id, void* addr, u32 size)
     u32 bssSize = 0;
     u32 newSize;
     u32 dataSize;
+#ifdef RE4_PSP
+    static ReadFile ps2_e = { 1, 0, 1 };
+    char mod[8];
+    const char* ps2 = emPs2File(id, mod);
+
+    if (ps2 == NULL && id >= 64) {
+        return 0;
+    }
+#endif
 
     switch (pG->pl_type) {
     case 0:
@@ -438,6 +496,12 @@ int readEmData(MODULE_DAT* m, int id, void* addr, u32 size)
         e = &EmFileTbl_Klauser[id];
         break;
     }
+#ifdef RE4_PSP
+    if (ps2 != NULL) {
+        e = &ps2_e;
+        name = (char*) ps2;
+    } else {
+#endif
     if (e->file == 0) {
         return 0;
     }
@@ -446,6 +510,9 @@ int readEmData(MODULE_DAT* m, int id, void* addr, u32 size)
         SET_DRS_NAME(name);
         name = (char*) FileTbl[e->file].name;
     }
+#ifdef RE4_PSP
+    }
+#endif
     if (Dvd.FileExistCheck(name, &len) < 0) {
         pLog->err(0, 0, "readEmData(): error! %s", name);
         return 0;
@@ -495,6 +562,19 @@ int readEmData(MODULE_DAT* m, int id, void* addr, u32 size)
         pArc = addr;
         newSize = len;
     }
+#ifdef RE4_PSP
+    // by name whether or not the converter wrote a module header into the archive (it does once the module is in the build)
+    if (ps2 != NULL) {
+        pModule = re4_rel_stub(mod);
+        if (pModule == NULL) {
+            if (addr == NULL) {
+                Mem_free(pArc);
+            }
+            return 0;
+        }
+        m->ctrl_flag.off(MODULE_CTRL_DLL_MALLOC);
+    } else
+#endif
     if (e->dll != 0) {
         pModule = (void*) (*(u32*) ((u8*) pArc + 4) + (u32) pArc);
         dataSize = (u32) pModule - (u32) pArc;
@@ -537,6 +617,11 @@ void setEmModule(MODULE_DAT* m, int id)
         e = &EmFileTbl_Klauser[id];
         break;
     }
+#ifdef RE4_PSP
+    if (id >= 64) {
+        e = &EmFileTbl[0];   // only used for the "BSS SIZE OVER" name
+    }
+#endif
     if (m->pDll != NULL) {
         if (!m->ctrl_flag.check(MODULE_CTRL_DLL_LINK)) {
             bss = NULL;
@@ -580,6 +665,11 @@ void EmReadInit()
 static int checkAshleyId(int id)
 {
     if (id == 3 || id == 5) {
+#ifdef RE4_PSP
+        if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 262CDC
+            return 3;
+        }
+#endif
         if (pG->game_costume == 0) {
             id = 3;
         } else {
@@ -710,8 +800,18 @@ void ReadPlayerData(int type, int costume)
     }
     name = (char*) FileTbl[file].name;
     SET_DRS_NAME(name);
+#ifdef RE4_PSP
+    name = (char*) FileTbl[file].name;
+    if (type == 2 && costume == 3) {   // PS2 262F48: the Separate Ways outfit has its own archive
+        name = (char*) "em/pl16.drs";
+    }
+#endif
 #line 1124 "D:/Bio4/Prog/read.cpp"
+#ifdef RE4_PSP
+    req = DVD_READ_N(name, (void*) PL_DATA_ADDR, 0, 0, 0, 0x8100);
+#else
     req = DVD_READ_N(FileTbl[file].name, (void*) PL_DATA_ADDR, 0, 0, 0, 0x8100);
+#endif
     while ((ret = Dvd.ReadCheck(req, &info)) != 1) {
         if (ret < 0) {
             pLog->err(0, 0, "ReadPlayerData(): error! %s", FileTbl[file].name);
@@ -740,6 +840,13 @@ void ReadPlayerData(int type, int costume)
         dataSize = (u32) pModule - (u32) data;
         bssSize = size - dataSize;
         size = dataSize;
+#ifdef RE4_PSP
+        if (*(u32*) (data + 4) == 0) {   // pl16: no module image in the archive, Ada's is linked in
+            pModule = re4_rel_stub("pl02");
+            size = total;
+            bssSize = 0;
+        }
+#endif
         if (!PlReadModule.ctrl_flag.check(MODULE_CTRL_DLL_LINK)) {
             bss = NULL;
             if (pModule->bssSize != 0) {
@@ -855,6 +962,40 @@ ReadFile wep_data_klauser[46] = {
     { 0x00, 0x00, 0 }, { 0x00, 0x00, 0 },
 };
 
+#ifdef RE4_PSP
+// Separate Ways: Ada's weapons that only the PS2 has (its wep_data_ada at entries 4, 7, 12 and 48). FileTbl has no free
+// numbers, so they go by name; their archives carry no REL image, the module is found by its name.
+extern "C" OSModuleHeader* re4_rel_stub(const char* name);
+
+struct WepPs2File {
+    u8 no;
+    const char* file;
+    const char* mod;
+};
+static const WepPs2File wep_ps2_ada[] = {
+    { 0x04, "em/wep54.drs", "wep54" },   // Blacktail
+    { 0x07, "em/wep48.drs", "wep48" },   // shotgun
+    { 0x0C, "em/wep49.drs", "wep49" },   // Chicago Typewriter
+    { 0x30, "em/wep50.drs", "wep50" },   // bowgun
+};
+
+extern "C" int re4_wep_file_ok(u32 no, u32 type);
+
+static const WepPs2File* wepPs2File(u32 no)
+{
+    u32 i;
+
+    if (pG->pl_type == 2) {
+        for (i = 0; i < sizeof(wep_ps2_ada) / sizeof(wep_ps2_ada[0]); i++) {
+            if (wep_ps2_ada[i].no == no) {
+                return &wep_ps2_ada[i];
+            }
+        }
+    }
+    return NULL;
+}
+#endif
+
 // Loads the weapon module for weapon `no` / variant `type`: maps the variants onto module numbers
 // (grenades / eggs -> 0x13, the special shotgun / rifles / launcher variants) in the per-character
 // table, skips when it is already loaded (oldWepId), reads it to WEP_DATA_ADDR (Game.pWepBuf for
@@ -872,6 +1013,24 @@ void ReadWepData(u32 no, u32 type)
     u32 bssSize;
     OSModuleHeader* pModule;
     void* bss;
+#ifdef RE4_PSP
+    static OSModuleHeader ps2Hdr;   // the one weapon module alive: its header is not in the archive
+    OSModuleHeader* stub = NULL;
+    const WepPs2File* ps2 = wepPs2File(no);
+
+    if (ps2 != NULL) {
+        stub = re4_rel_stub(ps2->mod);
+        if (stub == NULL) {
+            ps2 = NULL;
+        }
+    }
+    // A weapon without a file: the handgun (the tables have 46 entries; her own one has gaps).
+    if (ps2 == NULL && (no >= 46 || (pG->pl_type == 2 && re4_wep_file_ok(no, type) == 0))) {
+        pLog->err(0, 0, "ReadWepData() no file for weapon %x type %x", no, type);
+        no = pG->pl_type == 0 || pG->pl_type == 2 ? 1 : 0;
+        type = 0;
+    }
+#endif
 
     if (pG->pl_type == 4) {
         data = (u8*) Game.omake_wep_addr;
@@ -923,7 +1082,11 @@ void ReadWepData(u32 no, u32 type)
             no = 0x13;
             break;
         }
+#ifdef RE4_PSP
+        e = &wep_data_ada[ps2 != NULL ? 0 : no];
+#else
         e = &wep_data_ada[no];
+#endif
         break;
     case 3:
         switch (no) {
@@ -977,12 +1140,20 @@ void ReadWepData(u32 no, u32 type)
     oldWepId = no;
     ReleaseWepData();
     pG->weapon_no_old = pG->weapon_no;
+#ifdef RE4_PSP
+    if (ps2 != NULL) {
+        req = DVD_READ_N(ps2->file, data, 0, 0, 0, 0x8001);
+    } else {
+#endif
     if (e->dll != 0) {
         name = (char*) FileTbl[e->file].name;
         SET_DRS_NAME(name);
     }
 #line 1538 "D:/Bio4/Prog/read.cpp"
     req = DVD_READ_N(FileTbl[e->file].name, data, 0, 0, 0, 0x8001);
+#ifdef RE4_PSP
+    }
+#endif
     while ((ret = Dvd.ReadCheck(req, &info)) != 1) {
         if (ret < 0) {
             pLog->err(0, 0, "ReadWepData() DATA LOAD FAILED");
@@ -1000,6 +1171,13 @@ void ReadWepData(u32 no, u32 type)
     pG->pWep = (PlArc*) info.start_addr[0][0];
     pModule = (OSModuleHeader*) (*(u32*) (data + 4) + (u32) data);
     size = (u32) pModule - (u32) data;
+#ifdef RE4_PSP
+    if (ps2 != NULL) {
+        ps2Hdr = *stub;
+        pModule = &ps2Hdr;
+        size = total;
+    }
+#endif
     bssSize = total - size;
     if (!WepReadModule.ctrl_flag.check(MODULE_CTRL_DLL_LINK)) {
         bss = NULL;
@@ -1025,6 +1203,77 @@ void ReadWepData(u32 no, u32 type)
     WepReadModule.pData = data;
     pG->pWep = (PlArc*) data;
 }
+
+#ifdef RE4_PSP
+// PSP port (src/psp/room_menu.cpp, the item page): 1 when the current character has a weapon file for weapon
+// number `no` of type `type`. The same choice of table and entry as ReadWepData above, which returns without loading
+// anything when the entry has no file.
+extern "C" int re4_wep_file_ok(u32 no, u32 type)
+{
+    ReadFile* e;
+
+    if (wepPs2File(no) != NULL) {
+        return 1;
+    }
+    if (no >= 46) {
+        return 0;
+    }
+    switch (pG->pl_type) {
+    case 0:
+    default:
+        if (pG->pl_type != 0) {
+            return 0;
+        }
+        if (no == 0x19 || no == 0x1F || no == 0x20 || no == 0x16 || no == 0x17) {
+            no = 0x13;
+        } else if (no == 3 && type == 2) {
+            no = 0x12;
+        } else if (no == 0xB && type > 1) {
+            no = 0x14;
+        } else if (no == 9) {
+            no = type == 1 ? 0x15 : type == 2 ? 0x18 : no;
+        } else if (no == 0xA) {
+            no = type == 1 ? 0x1F : type == 2 ? 0x20 : no;
+        } else if (no == 0xE && type == 1) {
+            no = 0x19;
+        } else if (no == 0xD && type == 2) {
+            no = 0x1E;
+        }
+        e = &wep_data_leon[no];
+        break;
+    case 2:
+        if (no == 0x13 || no == 0x16 || no == 0x17 || no == 0x19 || no == 0x1F || no == 0x20) {
+            no = 0x13;
+        }
+        e = &wep_data_ada[no];
+        break;
+    case 3:
+        if (no == 0x13 || no == 0x16 || no == 0x17 || no == 0x19 || no == 0x1F || no == 0x20) {
+            no = 0x13;
+        }
+        e = &wep_data_hunk[no];
+        break;
+    case 5:
+        if (no == 4 || no == 5) {
+            return 0;   // his table keeps the grenades at 4 and his rifle at 5: weapons 4 and 5 would get those files
+        }
+        if (no == 0x13 || no == 0x16 || no == 0x17 || no == 0x19 || no == 0x1F || no == 0x20) {
+            no = 4;
+        } else if (no == 0x0A) {
+            no = 5;
+        }
+        e = &wep_data_wesker[no];
+        break;
+    case 4:
+        if (no == 0x13 || no == 0x16 || no == 0x17 || no == 0x19 || no == 0x1F || no == 0x20) {
+            no = 0x17;
+        }
+        e = &wep_data_klauser[no];
+        break;
+    }
+    return e->file != 0;
+}
+#endif
 
 // After a continue: if the weapon changed since the module was loaded, reloads the weapon.
 void ContinueWepData()

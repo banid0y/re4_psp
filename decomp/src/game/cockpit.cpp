@@ -679,6 +679,9 @@ static int dispBulletDigit(u8 no)
     case 0x1F:
     case 0x20:
     case 0x21:
+#ifdef RE4_PSP
+    case 0x30:   // PS2 1AFD38: Ada's bowgun
+#endif
         return 1;
     }
     return 0;
@@ -733,6 +736,11 @@ u8 dispBulletIconMarkNo(u8 weapon_no)
     case 0x1F:
     case 0x20:
         return 0x3A;
+#ifdef RE4_PSP
+    case 0x1C:   // PS2 1AFDC0: the bows (Krauser's and Ada's)
+    case 0x30:
+        return 0x3B;
+#endif
     }
     return 0xFF;
 }

@@ -8,6 +8,9 @@
 #include "player.h"
 #include "pl_npc.h"
 #include "pl_sub.h"
+#ifdef RE4_PSP
+#include "pl_body.h"
+#endif
 #include "pl14.h"
 #include "global.h"
 #include "db_log.h"
@@ -68,6 +71,11 @@ int PlSetCostume()
     if (FlagChkSignW(pG->System_flg, SYS_OMAKE_ADA_GAME) || FlagChkSignW(pG->System_flg, SYS_OMAKE_ETC_GAME)) {
         return pG->pl_costume;
     }
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 24AB98: Ada's costume 3 stays
+        return pG->pl_costume;
+    }
+#endif
     if (pG->pl_type == 0) {
         if (pG->game_costume != 1) {
             if (ItemMgr.num(0xFE, 0)) {
@@ -465,6 +473,11 @@ void SubCharCtrl(int mode, int sccf)
     if (sub == 0) {
         return;
     }
+#ifdef RE4_PSP
+    if (sub->id == 2) {   // PS2: Leon beside Ada takes no orders
+        return;
+    }
+#endif
     if (sub->hp <= 0) {
         return;
     }
@@ -853,15 +866,20 @@ ng:
 int joyLKamae()
 {
     cPlayer* pl = pPL;
+#ifdef RE4_PSP
+    int ada = pG->pl_type == 2 && SysFlagChk(pG, SYS_SEPARATE_WAYS);   // PS2 24C134, 24C1AC
+#else
+    const int ada = 0;
+#endif
 
     if (CfgFlagChk(pSys, CFG_KNIFE_MODE) == 0) {
-        if (pG->pl_type == 0 || pG->pl_type == 4) {
+        if (pG->pl_type == 0 || pG->pl_type == 4 || ada) {
             if (Key.on & 0x800) {
                 return 1;
             }
         }
     } else {
-        if (pG->pl_type == 0 || pG->pl_type == 4) {
+        if (pG->pl_type == 0 || pG->pl_type == 4 || ada) {
             if (pl->stat.check(cPlayer::F_KNIFE)) {
                 if (Key.on & 0x10) {
                     return 1;
@@ -932,6 +950,20 @@ void PlMotionReset()
     if (pl->r_no_1 == 0x11) {
         return;
     }
+#ifdef RE4_PSP
+    if (pG->pl_type == 2 && SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 24C458: the knife away, the gun back in her hand
+        if (pl->Body->pWepHand) {
+            pl->setRightHand(1);
+        }
+        pl->Body->setKnife(false);
+        if (pl->Wep->m_pWepHand) {
+            pl->Wep->m_pWepHand->interrupt();
+        }
+        if (pl->Wep->m_pWep) {
+            pl->Wep->m_pWep->interrupt();
+        }
+    }
+#endif
     pl->m_Frame = 0;
     pl->m_Hokan = 0;
     pl->r_no_0 = 0;

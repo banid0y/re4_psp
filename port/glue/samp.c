@@ -1,0 +1,59 @@
+/* samp.c: SELECT + Triangle starts a 10 s CPU measurement on the console (samp.prx, port/devtest/samp): the PCs go to
+ * samp_N.bin in the game folder, and the log gets what port/tools/device/samp.py needs to name the functions. */
+#include <pspkernel.h>
+#include <stdio.h>
+#include "samp.h"
+
+void glue_log(const char *fmt, ...);
+void glue_log_flush(void);
+void glue_note(const char *text); /* gx/on_screen_display.inl */
+extern char glue_root[128];
+extern unsigned char *pG;
+
+static SampRequest request;
+static SceUID module = -1;
+static int runs, active;
+
+/* once per pad read (io.c PADRead); start: the combo was pressed */
+void glue_samp_poll(int start)
+{
+    if (active) {
+        if (!request.done) {
+            glue_note("MEDINDO CPU: 10 s");
+            return;
+        }
+        int st = 0;
+        sceKernelStopModule(module, 0, 0, &st, 0);
+        sceKernelUnloadModule(module);
+        glue_log("samp: run %d done, %d bytes\n", runs, request.result);
+        glue_log_flush();
+        module = -1;
+        active = 0;
+        return;
+    }
+    if (!start || runs >= 20) {
+        return;
+    }
+    char path[160];
+    SampRequest *arg = &request;
+    int st = 0;
+    runs++;
+    snprintf(path, sizeof path, "%ssamp.prx", glue_root);
+    snprintf(request.path, sizeof request.path, "%ssamp_%d.bin", glue_root, runs);
+    request.done = 0;
+    request.result = -1;
+    module = sceKernelLoadModule(path, 0, 0);
+    int r = module < 0 ? module : sceKernelStartModule(module, sizeof arg, &arg, &st, 0);
+    /* the address of a function of the game image: samp.py takes the image's base from it */
+    glue_log("samp: run %d room r%03x module %08x start %08x ref glue_samp_poll %p thread %08x\n", runs,
+             pG ? *(unsigned short *)(pG + 0x4F9C) : 0u, (unsigned)module, (unsigned)r, (void *)glue_samp_poll,
+             (unsigned)sceKernelGetThreadId());
+    if (r < 0 || st) {
+        if (module >= 0) {
+            sceKernelUnloadModule(module);
+        }
+        module = -1;
+        return;
+    }
+    active = 1;
+}

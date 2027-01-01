@@ -354,7 +354,14 @@ enum ESP_OWNER {
     EFF_SST = 208,
     EFF_ITM = 209,
     EFF_NONE = 210,
+#ifdef RE4_PSP
+    EFF_EM3F = 211,    // Separate Ways enemies (PS2 owners 52..54; here 52.. are the weapons)
+    EFF_EM4E = 212,
+    EFF_EM4B = 213,
+    EFF_MAX = 214,
+#else
     EFF_MAX = 211,
+#endif
     EFF_PL_IDSTART = 3,
     EFF_PL_IDEND = 15,
     EFF_EM_IDSTART = 16,

@@ -45,6 +45,16 @@
 #define G_ROOM_ID_PREV (*(u16*) &pG->stage_prev)
 #if RE4_PSP
 extern "C" void re4_test_omake(s8* stage);
+extern "C" int re4_test_sw(void);
+
+// The Extras entry whose room (r51f) was started: 1 the movie browser, 2 Ada's report; 0 in every game. The PS2 has them in
+// System_flg (0x00800000, 0x00004000), but here the first is SYS_INVISIBLE (model.cpp makes every model invisible).
+int re4_sw_extra;
+// PS2 pG + 20: the "new" marks (bits of pSys->dummy32[0], PS2 pSys + 40) whose entry was opened since the start. It outlives
+// the soft reset; the marks go when the system file is saved (r51f).
+u32 re4_extra_seen;
+// 1: the soft reset under way comes from the Separate Ways menu's load screen; the title opens that menu again.
+static int s_swBack;
 #endif
 
 // Core sub-files use CORE_ARC from global.h; title-screen data below has its own archive.
@@ -82,6 +92,10 @@ void id_color_copy(int src, int dst, u8 type);
 void stageSelectInit(TITLE_WORK* w);
 int stageSelect(TITLE_WORK* w);
 void titleDebugMenu(TITLE_WORK* w);
+#ifdef RE4_PSP
+static void titleExtraInit(TITLE_WORK* w);
+static void titleSwMenu(TITLE_WORK* w);
+#endif
 
 int TTL_CANCEL_WARNING = 45;
 int TTL_CANCEL_CAPCOM = 120;
@@ -96,9 +110,15 @@ extern "C" void glue_band_force(void); // port/glue/gx/gx_transform.inl
 #endif
 void Title_task()
 {
+#ifdef RE4_PSP
+    static void (*titleFuncTbl[9])(TITLE_WORK*) = {
+        titleInit, titleWait, titleNintendo, titleWarning, titleLogo, titleMain, titleSub, titleExit, titleSwMenu,
+    };
+#else
     static void (*titleFuncTbl[8])(TITLE_WORK*) = {
         titleInit, titleWait, titleNintendo, titleWarning, titleLogo, titleMain, titleSub, titleExit,
     };
+#endif
     TITLE_WORK* w;
 
     pSaveData = GameSave.alloc();
@@ -111,7 +131,7 @@ void Title_task()
         titleFuncTbl[w->Rno0](w);
 #if RE4_PSP
         // logos, title, its menus and the extra modes' selection leave the top and bottom of the 4:3 picture black: the part between fills the PSP screen
-        if (w->Rno0 <= 6 && !StaFlagChk(pG, STA_SUB_SCRN)) {
+        if (w->Rno0 != 7 && !StaFlagChk(pG, STA_SUB_SCRN)) {
             glue_band_force();
         }
 #endif
@@ -219,7 +239,24 @@ void titleWait(TITLE_WORK* w)
                     w->Rno0 = 6;
                     w->Rno1 = 0;
                 }
+#ifdef RE4_PSP
+                else if (s_swBack) {   // PS2 279260: back in the Separate Ways menu
+                    SysFlagOn(pG, SYS_SEPARATE_WAYS);
+                    w->cursor = 0;
+                    w->counter_bak = w->counter;
+                    w->Rno0 = 8;
+                    FadeSetW(0, 0, 0, 0);
+                } else if (re4_sw_extra) {   // PS2 279318: back on the Extras page, on the entry that was open
+                    w->cursor = re4_sw_extra + 2;
+                    titleExtraInit(w);
+                    w->Rno1 = 9;
+                }
+#endif
             }
+#ifdef RE4_PSP
+            s_swBack = 0;
+            re4_sw_extra = 0;
+#endif
         }
         {
             CAMERA* cam = &pG->Camera;
@@ -404,26 +441,222 @@ static void titleUnitHide(int no)
     IdSys.unitPtr(no, IDC_TITLE_MENU)->be_flag &= ~8;
 }
 
+// 27E4F0: 1 while the entry of "new" mark `no` was unlocked and not opened yet.
+static int titleNewMark(int no)
+{
+    u32 bit = 0x80000000u >> no;
+
+    return (pSys->dummy32[0] & bit) && !(re4_extra_seen & bit);
+}
+
+static void titleUnitDisp(int no, int on)
+{
+    ID_UNIT* u = IdSys.unitPtr(no, IDC_TITLE_MENU);
+
+    if (on) {
+        u->be_flag |= 8;
+    } else {
+        u->be_flag &= ~8;
+    }
+}
+
 // The PS2's "Extras" page (SLUS_211.34 27A9C0, title.dat entry 16): pairs 1 Separate Ways, 3 Assignment Ada,
-// 5 The Mercenaries, 7 and 9 the other extras, 250..254 "new" marks. Only Ada and The Mercenaries exist in this code:
-// they take the first two lines, the others are hidden.
+// 5 The Mercenaries, 7 the movie browser, 9 Ada's report (on the PS2 once a mission of Separate Ways was finished: Extra_flg
+// bit 15, SceMissionEnd; open from the start here), 250..254 their "new" marks. The cursor stays where it is.
 static void titleExtraInit(TITLE_WORK* w)
 {
     IdSys.kill(0xFF, IDC_TITLE_MENU);
     IdSys.set((ID_FILE_HEADER*) TITLE_ARC_PTR(w->pIdDat, 16), 0xFF, IDC_TITLE_MENU, 0x13, 5, 0);
-    for (int i = 5; i >= 3; i -= 2) {
-        Vec to = IdSys.unitPtr(i - 2, IDC_TITLE_MENU)->pos0;
-        IdSys.unitPtr(i, IDC_TITLE_MENU)->pos0.y = to.y;
-        IdSys.unitPtr(i + 1, IDC_TITLE_MENU)->pos0.y = IdSys.unitPtr(i - 1, IDC_TITLE_MENU)->pos0.y;
+    for (int i = 0; i < 5; i++) {
+        w->p_menu[i] = IdSys.unitPtr(i * 2 + 1, IDC_TITLE_MENU);
     }
-    static const u8 hide[] = {1, 2, 7, 8, 9, 10, 250, 251, 252, 253, 254};
-    for (u32 i = 0; i < sizeof(hide); i++) {
-        titleUnitHide(hide[i]);
+    w->menu_num = 5;
+    if (!titleAllModes() && !ExtFlagChk(pSys, EXT_0f)) {
+        titleUnitHide(9);
+        titleUnitHide(10);
+        w->menu_num = 4;
     }
-    w->menu_num = 2;
-    w->p_menu[0] = IdSys.unitPtr(3, IDC_TITLE_MENU);
-    w->p_menu[1] = IdSys.unitPtr(5, IDC_TITLE_MENU);
-    w->cursor = 1;
+    titleUnitDisp(254, titleNewMark(4));
+    titleUnitDisp(253, titleNewMark(5));
+    titleUnitDisp(252, titleNewMark(6));
+    titleUnitDisp(251, titleNewMark(7) || titleNewMark(8));
+    titleUnitDisp(250, titleNewMark(9));
+    if (w->cursor < 0 || w->cursor >= w->menu_num) {
+        w->cursor = 0;
+    }
+    for (int i = 0; i < w->menu_num; i++) {
+        titleUnitDisp(i * 2 + 1, i == w->cursor);
+    }
+}
+
+// A new game of Separate Ways (27E0F0; the position is set in titleExit). `time`: of the fade to black.
+static void titleSwStart(TITLE_WORK* w, int time)
+{
+    SysFlagOn(pG, SYS_SEPARATE_WAYS);
+    pG->stage_no = 5;
+    pG->room_no = 0;
+    pG->RoomNo_next = 0x500;
+    pG->pl_type = 2;
+    pG->game_costume = 2;
+    pG->pl_costume = 3;
+    pG->chapter = 20;
+    Snd.room_ok = 1;
+    w->se_id = SndCall(6, pSys->language == 0 ? 6 : 9, 0, 0, 0, 0);
+    FadeSetW(0, time, 0, 0);
+    w->Rno0 = 7;
+}
+
+// Releases the pictures of the Separate Ways menu and its file.
+static void titleSwFree(TITLE_WORK* w)
+{
+    IdTexRelease(TEX_OWNER_ID_EVENT);
+    IdSys.kill(0xFF, IDC_OPTION_BG);
+    IdSys.kill(0xFF, IDC_OPTION);
+    if (w->pOmk) {
+        Mem_free(w->pOmk);
+        w->pOmk = 0;
+    }
+}
+
+// State 8, the Separate Ways menu (27DD88): "SS/<lang>/ada_ttl.dat" (entry 4 textures, 5 ids) is read behind a black screen,
+// the picture opens for 120 frames (START skips that), then units 1 new game, 3 load game, 5 exit. Without the file the
+// new game starts at once.
+static void titleSwMenu(TITLE_WORK* w)
+{
+    static char ada_dat[] = "SS/___/ada_ttl.dat";
+    static const u8 unit[3] = {1, 3, 5};   // 3C21D8
+    static u32 snd_id;
+    static u32 cnt;
+    int i;
+
+    switch (w->Rno1) {
+    case 0:
+        w->pOmk = 0;
+        snd_id = 0;
+        setLangExt3(ada_dat + 3);
+        if (Dvd.FileExistCheck(ada_dat, 0) == -1) {
+            pLog->err(0, 0, "title: no file [%s]", ada_dat);
+            titleSwStart(w, 90);
+            break;
+        }
+        w->req = DvdReadN(ada_dat, 0, 0, 0, 0, 4, __FILE__, __LINE__);
+        if (w->req == 0) {
+            break;
+        }
+        FadeSetW(0, 0, 0, 0);
+        w->Rno1++;
+        break;
+    case 1: {
+        int stat = Dvd.ReadCheck(w->req, &w->data_size, 0, (void**) &w->pOmk);
+
+        if (stat == 0) {
+            break;
+        }
+        if (stat < 0) {
+            w->pOmk = 0;
+        }
+        if (w->pOmk == 0 || w->pOmk->ofs[0] < 2) {   // the first word: the number of blocks
+            pLog->err(0, 0, "title: %s read error [%d]", ada_dat, stat);
+            if (w->pOmk) {
+                Mem_free(w->pOmk);
+                w->pOmk = 0;
+            }
+            titleSwStart(w, 0);
+            break;
+        }
+        w->Rno1++;
+        snd_id = SndStrReq(0, 67, 0x80000003, 0, 0, 0.0f);
+        break;
+    }
+    case 2:
+        if ((Fade[0].flags & 1) == 0) {
+            w->Rno1++;
+        }
+        break;
+    case 3:
+        FadeSetW(0x80000000, 5, 0, 0);
+        IdTexDataLoad(TITLE_ARC_PTR(w->pOmk, 4), TEX_OWNER_ID_EVENT);
+        IdSys.kill(0xFF, IDC_TITLE);
+        IdSys.kill(0xFF, IDC_TITLE_MENU);
+        IdSys.set((ID_FILE_HEADER*) TITLE_ARC_PTR(w->pOmk, 5), 0xFF, IDC_OPTION_BG, 0x13, 5, 0);
+        w->omk_menu_no = 0;
+        cnt = 0;
+        w->Rno1++;
+        break;
+    case 4:
+        cnt++;
+        for (i = 0; i < 3; i++) {
+            IdSys.unitPtr(unit[i], IDC_OPTION_BG)->be_flag &= ~8;
+        }
+        if (cnt < 121) {
+            if (!(Key.trg & KEY_START)) {
+                break;
+            }
+            IdSys.setTime(IdSys.unitPtr(0, IDC_OPTION_BG), 120);
+        }
+        w->Rno1++;
+        break;
+    case 5:
+        if ((Key.trg & KEY_B) || ((Key.trg & (KEY_A | KEY_START)) && w->omk_menu_no == 2)) {
+            FadeSetW(0, 5, 0, 0);
+            w->Rno1++;
+            SndCall(0, 5, 0, 0, 0, 0);
+            SndStrReq(snd_id, 4, 200, 0);
+        } else if (Key.trg & (KEY_A | KEY_START)) {
+            if (w->omk_menu_no == 0) {
+                titleSwStart(w, 90);
+                SndStrReq(snd_id, 4, 200, 0);
+            } else {
+                w->Rno1 = 7;
+                SndCall(0, 4, 0, 0, 0, 0);
+            }
+        } else if (Key.trg & (KEY_UP | KEY_DOWN)) {
+            s8 old = w->omk_menu_no;
+
+            if (Key.trg & KEY_UP) {
+                w->omk_menu_no--;
+            } else {
+                w->omk_menu_no++;
+            }
+            w->omk_menu_no = w->omk_menu_no < 0 ? 0 : (w->omk_menu_no > 2 ? 2 : w->omk_menu_no);
+            if (old != w->omk_menu_no) {
+                SndCall(0, 10, 0, 0, 0, 0);
+            }
+        }
+        for (i = 0; i < 3; i++) {
+            ID_UNIT* u = IdSys.unitPtr(unit[i], IDC_OPTION_BG);
+
+            if (i == w->omk_menu_no) {
+                u->be_flag |= 8;
+            } else {
+                u->be_flag &= ~8;
+            }
+        }
+        break;
+    case 6:   // back to the Extras page
+        if ((Fade[0].flags & 1) == 0) {
+            titleSwFree(w);
+            FadeSetW(0x80000000, 5, 0, 0);
+            w->Rno0 = 5;
+            w->Rno1 = 9;
+            w->Rno2 = 0;
+            w->Rno3 = 0;
+            w->counter = w->counter_bak;
+            titleSet(w, w->counter);
+            titleExtraInit(w);
+        }
+        break;
+    case 7:   // the load screen; the file is not needed after it whatever the answer (the PS2 keeps it until titleExit)
+        titleSwFree(w);
+        if (CardLoad() == 1) {
+            SysFlagOn(pG, SYS_LOAD_GAME);
+            w->Rno0 = 7;
+        } else {
+            s_swBack = 1;
+            SysFlagOn(pG, SYS_SOFT_RESET);
+        }
+        break;
+    }
 }
 #endif
 
@@ -653,8 +886,14 @@ void titleMain(TITLE_WORK* w)
                 break;
             }
             if (Key.trg & KEY_A) {
-                sel = w->cursor + 2;
+                static const u8 no[] = {8, 2, 3, 9, 10};   // 27AC58, in the page's order
+                sel = no[w->cursor];
             } else {
+                if ((Key.trg & KEY_UP) && w->cursor == 0) {   // this page's cursor goes round (27AD24)
+                    w->cursor = w->menu_num;
+                } else if ((Key.trg & KEY_DOWN) && w->cursor == w->menu_num - 1) {
+                    w->cursor = -1;
+                }
                 TITLE_MENU_MOVE(w);
             }
         } else
@@ -662,7 +901,28 @@ void titleMain(TITLE_WORK* w)
         sel = titleMenuSelect(w);
         SysFlagOff(pG, SYS_OMAKE_ADA_GAME);
         SysFlagOff(pG, SYS_OMAKE_ETC_GAME);
+#ifdef RE4_PSP
+        SysFlagOff(pG, SYS_SEPARATE_WAYS);
+#endif
         switch (sel) {
+#ifdef RE4_PSP
+        case 8:   // 27B998: the Separate Ways menu
+            SysFlagOn(pG, SYS_SEPARATE_WAYS);
+            re4_extra_seen |= 0x08000000;
+            w->counter_bak = w->counter;
+            w->Rno0 = 8;
+            w->Rno1 = 0;
+            SndCall(0, 4, 0, 0, 0, 0);
+            break;
+        case 9:    // 27BA0C: the movie browser
+        case 10:   // 27BA80: Ada's report; both are room 51f (titleExit)
+            re4_sw_extra = sel - 8;
+            re4_extra_seen |= sel == 9 ? 0x01800000 : 0x00400000;
+            SndCall(0, 4, 0, 0, 0, 0);
+            FadeSetW(0, 15, 0, 0);
+            w->Rno1 = 3;
+            break;
+#endif
         case 1:
             Snd.room_ok = 1;
             if (pSys->language == 0) {
@@ -683,6 +943,7 @@ void titleMain(TITLE_WORK* w)
             break;
 #ifdef RE4_PSP
         case 7:
+            w->cursor = 0;
             titleExtraInit(w);
             w->Rno1 = 9;
             SndCall(0, 4, 0, 0, 0, 0);
@@ -693,9 +954,15 @@ void titleMain(TITLE_WORK* w)
             switch (sel) {
             case 2:
                 SysFlagOn(pG, SYS_OMAKE_ADA_GAME);
+#ifdef RE4_PSP
+                re4_extra_seen |= 0x04000000;
+#endif
                 break;
             case 3:
                 SysFlagOn(pG, SYS_OMAKE_ETC_GAME);
+#ifdef RE4_PSP
+                re4_extra_seen |= 0x02000000;
+#endif
                 break;
             }
             w->Rno1_bak = w->Rno1;
@@ -1107,6 +1374,9 @@ void titleSub(TITLE_WORK* w)
             IdSys.kill(0xFF, IDC_OPTION_BG);
             IdSys.kill(0xFF, IDC_OPTION);
             Mem_free(w->pOmk);
+#ifdef RE4_PSP
+            w->pOmk = 0;   // titleExit frees what is there
+#endif
             FadeSetW(0x80000000, 5, 0, 0);
             w->Rno0 = 5;
             w->Rno1 = w->Rno1_bak;
@@ -1456,13 +1726,32 @@ static cRoomJmp* pRj;
 // flag (System_flg 0x2000), the next position and chains into GameTask.
 void titleExit(TITLE_WORK* w)
 {
-    if (!SysFlagChk(pG, SYS_OMAKE_ADA_GAME)) {
+#ifdef RE4_PSP
+    if (!SysFlagChk(pG, SYS_LOAD_GAME) && !re4_sw_extra && re4_test_sw()) {   // test switch: straight into Separate Ways
+        SysFlagOff(pG, SYS_OMAKE_ADA_GAME);
+        SysFlagOff(pG, SYS_OMAKE_ETC_GAME);
+        SysFlagOn(pG, SYS_SEPARATE_WAYS);
+        pG->stage_no = 5;
+        pG->room_no = 0;
+        pG->RoomNo_next = 0x500;
+        pG->pl_type = 2;
+        pG->game_costume = 2;
+        pG->pl_costume = 3;
+        pG->chapter = 20;
+    }
+    int sw = SysFlagChk(pG, SYS_SEPARATE_WAYS) != 0;
+    int ext = re4_sw_extra != 0;
+#else
+    const int sw = 0;
+    const int ext = 0;
+#endif
+    if (!SysFlagChk(pG, SYS_OMAKE_ADA_GAME) && !sw) {
         if (!SysFlagChk(pG, SYS_OMAKE_ETC_GAME)) {
             pG->pl_type = 0;
             pG->game_costume = 0;
         }
     }
-    if (!SysFlagChk(pG, SYS_LOAD_GAME)) {
+    if (!SysFlagChk(pG, SYS_LOAD_GAME) && !sw && !ext) {
         if (!SysFlagChk(pG, SYS_OMAKE_ADA_GAME)) {
             if (!SysFlagChk(pG, SYS_OMAKE_ETC_GAME)) {
                 pRj = new cRoomJmp(roomInfoAddr);
@@ -1567,6 +1856,32 @@ void titleExit(TITLE_WORK* w)
 #if RE4_PSP
         re4_test_omake(&w->omk_stage_no);
 #endif
+#ifdef RE4_PSP
+        if (sw && !SysFlagChk(pG, SYS_LOAD_GAME)) {   // PS2 27D898
+            G_ROOM_ID = 0x500;
+            pG->JumpPoint = point;
+            pG->Part = point;
+            pG->pl_pos.x = 26161.0f;
+            pG->pl_pos.y = 1111.0f;
+            pG->pl_pos.z = 1115.0f;
+            pG->pl_ang_y = -1.82f;
+            int test = re4_test_sw();
+            if (test > 0x500) {
+                cRoomJmp jmp(roomInfoAddr);
+                CRoomInfo* info = jmp.getRoomInfo(5, jmp.getRoomIdx(5, test & 0xFF));
+                G_ROOM_ID = test;
+                pG->RoomNo_next = test;
+                if (info != 0 && (info->flag & 1)) {
+                    pG->pl_pos = info->pos;
+                    pG->pl_ang_y = info->angle;
+                }
+            }
+        } else if (ext) {   // PS2 27DBA8: the movie browser or Ada's report
+            G_ROOM_ID = 0x51F;
+            pG->JumpPoint = point;
+            pG->Part = point;
+        } else
+#endif
         if (SysFlagChk(pG, SYS_OMAKE_ADA_GAME)) {
             G_ROOM_ID = 0x405;
             pG->JumpPoint = point;
@@ -1621,6 +1936,13 @@ void titleExit(TITLE_WORK* w)
             pG->Part = pG->Part_next;
         }
     }
+#ifdef RE4_PSP
+    if (sw || ext) {   // PS2 27DC4C
+        while (Fade[0].flags & 1) {
+            TaskSleep(1);
+        }
+    }
+#endif
     if (w->se_id != 0) {
         while (SndEndCheck(w->se_id) == 0) {
             TaskSleep(1);
@@ -1639,6 +1961,11 @@ void titleExit(TITLE_WORK* w)
             Mem_free(w->pOmk);
         }
     }
+#ifdef RE4_PSP
+    if (sw && w->pOmk) {
+        Mem_free(w->pOmk);
+    }
+#endif
     StaFlagOff(pG, STA_TITLE);
     IdFreeBuffer();
     Mem_free(w);

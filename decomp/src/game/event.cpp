@@ -230,10 +230,35 @@ static void EvtMovieClose()
     }
 }
 
+// The events of Separate Ways carry the names they had in the making, r6xx (evd/r503s10.evd says r603s10; r503s00.evd
+// says r61fs00); their movies have the disc's names, r5xx. `add`: put in place of ".evd".
+static void EvtMovieName(Event* e, char* name, const char* add)
+{
+    char* base;
+    char* dot;
+
+    strcpy(name, e->Name);
+    dot = strrchr(name, '.');
+    if (dot != 0) {
+        *dot = 0;
+    }
+    base = strrchr(name, '/');
+    base = base != 0 ? base + 1 : name;
+    if (strcmp(base, "r61fs00") == 0) {
+        strcpy(base, "r503s00");
+    } else if (base[0] == 'r' && base[1] == '6') {
+        base[1] = '5';
+    }
+    strcat(name, add);
+}
+
 static void EvtMovieOpen(Event* e)
 {
+    char name[sizeof(e->Name) + 2];
+
     EvtMovieClose();
-    if (re4_mov_exists(e->Name) && re4_mov_open(e->Name)) {   // "event/evd/r300s00.evd": mov.c takes the base name
+    EvtMovieName(e, name, "");
+    if (re4_mov_exists(name) && re4_mov_open(name)) {   // "event/evd/r300s00": mov.c takes the base name
         evt_movie = e;
         evt_movie_start = 0;
     }
@@ -243,16 +268,10 @@ static void EvtMovieOpen(Event* e)
 // scene as a movie of its own, frame for frame: r11fs00.evd from cut 0x10 on is movie/r11fs00c.
 static void EvtMovieOpenRest(Event* e)
 {
-    char name[sizeof(e->Name) + 1];
-    char* dot;
+    char name[sizeof(e->Name) + 2];
 
     EvtMovieClose();
-    strcpy(name, e->Name);
-    dot = strrchr(name, '.');
-    if (dot == 0) {
-        return;
-    }
-    strcpy(dot, "c");
+    EvtMovieName(e, name, "c");
     if (re4_mov_exists(name) && re4_mov_open(name)) {
         evt_movie = e;
         evt_movie_start = e->NowTotalFrame;

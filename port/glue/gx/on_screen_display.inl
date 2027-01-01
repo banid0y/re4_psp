@@ -64,6 +64,43 @@ int glue_osd_on(int toggle)
     }
     return osd_on;
 }
+/* options.txt in the game folder: the room menu's options (src/psp/room_menu.cpp); 1 = read / written */
+int glue_opt_file(int write, char *text, int size)
+{
+    char p[192];
+    snprintf(p, sizeof p, "%soptions.txt", glue_root);
+    SceUID f = sceIoOpen(p, write ? PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC : PSP_O_RDONLY, 0777);
+    if (f < 0 && !write) {   /* the name of the first builds */
+        snprintf(p, sizeof p, "%sopcoes.txt", glue_root);
+        f = sceIoOpen(p, PSP_O_RDONLY, 0777);
+    }
+    if (f < 0) {
+        return 0;
+    }
+    if (write) {
+        sceIoWrite(f, text, (SceSize)strlen(text));
+    } else {
+        int n = sceIoRead(f, text, (SceSize)size - 1);
+        text[n > 0 ? n : 0] = 0;
+    }
+    sceIoClose(f);
+    return 1;
+}
+/* a note at the bottom of the screen for this frame (samp.c) */
+void glue_note(const char *text) { snprintf(menu_label, sizeof menu_label, "%s", text); }
+/* a text panel in the middle of the screen (src/psp/room_menu.cpp); set again every frame it is shown */
+#define PANEL_LINES 14
+#define PANEL_COLS 52
+static char panel_line[PANEL_LINES][PANEL_COLS];
+static int panel_n, panel_sel;
+void glue_panel(int n, int sel, const char *const *lines)
+{
+    panel_n = n > PANEL_LINES ? PANEL_LINES : n;
+    panel_sel = sel;
+    for (int i = 0; i < panel_n; i++) {
+        snprintf(panel_line[i], PANEL_COLS, "%s", lines[i]);
+    }
+}
 static void osd_draw(void)
 {
     ge_ext_gen++; /* nr_model_state: depth / fog / blend no longer known */
@@ -119,7 +156,7 @@ static void osd_draw(void)
     /* line 3: menu_label, bottom centre, also with the stats off */
     const char *line[3] = {osd_on ? text : "", osd_on ? text2 : "", menu_label};
     int len = (int)strlen(line[0]), len3 = (int)strlen(line[2]);
-    if (!len && !len3) {
+    if (!len && !len3 && !panel_n) {
         return;
     }
     const s16 lx = (s16)((SCR_W - len3 * 8) / 2), ly = 226;
@@ -169,6 +206,36 @@ static void osd_draw(void)
         }
     }
     sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_VERTEX_16BIT | GU_TRANSFORM_2D, nc * 2, 0, v);
+    if (panel_n) {
+        const s16 px = (SCR_W - PANEL_COLS * 8) / 2, py = (s16)((SCR_H - panel_n * 11) / 2);
+        struct V *p = sceGuGetMemory((u32)(PANEL_LINES * PANEL_COLS + 2) * 2 * sizeof(struct V));
+        sceGuDisable(GU_TEXTURE_2D);
+        sceGuColor(0xD0000000);
+        p[0] = (struct V){0, 0, (s16)(px - 6), (s16)(py - 6), 0};
+        p[1] = (struct V){0, 0, (s16)(px + PANEL_COLS * 8 + 6), (s16)(py + panel_n * 11 + 4), 0};
+        sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, p);
+        sceGuColor(0xC0804000); /* the chosen line's bar */
+        p[2] = (struct V){0, 0, (s16)(px - 4), (s16)(py + panel_sel * 11 - 2), 0};
+        p[3] = (struct V){0, 0, (s16)(px + PANEL_COLS * 8 + 4), (s16)(py + panel_sel * 11 + 9), 0};
+        sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, p + 2);
+        p += 4;
+        sceGuEnable(GU_TEXTURE_2D);
+        sceGuColor(0xFFFFFFFF);
+        int pc = 0;
+        for (int l = 0; l < panel_n; l++) {
+            const char *t = panel_line[l];
+            for (int i = 0; t[i] && i < PANEL_COLS - 1; i++, pc++) {
+                int c = (u8)t[i] < 32 || (u8)t[i] > 127 ? '?' : t[i];
+                u16 u = (u16)((c - 32) % 16 * 8), w = (u16)((c - 32) / 16 * 8);
+                p[pc * 2] = (struct V){u, w, (s16)(px + i * 8), (s16)(py + l * 11), 0};
+                p[pc * 2 + 1] = (struct V){(u16)(u + 8), (u16)(w + 8), (s16)(px + 8 + i * 8), (s16)(py + l * 11 + 8), 0};
+            }
+        }
+        if (pc) {
+            sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_VERTEX_16BIT | GU_TRANSFORM_2D, pc * 2, 0, p);
+        }
+        panel_n = 0;
+    }
     menu_label[0] = 0; /* the menu sets it again every frame it is open */
     shadows_reset();
     mesh_forget();

@@ -494,6 +494,17 @@ int retry_load_menu(OptionScreen* pOpt)
 
 // Controller sub menu: entries reverse camera (pSys->Config_flg bit31), vibration (0x08000000, with a
 // test rumble), knife key (0x04000000), back; left/right toggle, A applies to pSys->Config_flg.
+// The characters with a knife can set its key.
+static inline bool knifeKeyUsed()
+{
+#ifdef RE4_PSP
+    if (SysFlagChk(pG, SYS_SEPARATE_WAYS)) {   // PS2 152EC8, 15311C
+        return true;
+    }
+#endif
+    return pG->pl_type == 0 || pG->pl_type == 4;
+}
+
 int controller_menu(OptionScreen* pOpt)
 {
     static int vib_time = 10;
@@ -592,7 +603,7 @@ int controller_menu(OptionScreen* pOpt)
             if (Key.trg & KEY_DOWN) {
                 pOpt->_rno2++;
             }
-            if (pG->pl_type != 0 && pG->pl_type != 4 && pOpt->_rno2 == 2) {
+            if (!knifeKeyUsed() && pOpt->_rno2 == 2) {
                 if (Key.trg & KEY_UP) {
                     pOpt->_rno2 = 1;
                 }
@@ -635,7 +646,7 @@ int controller_menu(OptionScreen* pOpt)
         } else {
             u->col0[3] = u->col0[2] = u->col0[1] = u->col0[0] = 0xFF;
         }
-        if (pG->pl_type != 0 && pG->pl_type != 4 && i == 2) {
+        if (!knifeKeyUsed() && i == 2) {
             u->col0[0] = 0x40;
             u->col0[1] = 0x40;
             u->col0[2] = 0x40;

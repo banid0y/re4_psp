@@ -1332,7 +1332,7 @@ int SubCkNearEm()
     for (i = 0; i < EmMgr.getArrayNum(); i++) {
         cEm* em = EmMgr.fastAt(i);
 
-        if (em->isAlive() && em->id > 0xF && em->id <= 0x20 && em->hp > 0 && (em->be_flag & 2)) {
+        if (em->isAlive() && IsGanado(em->id) && em->hp > 0 && (em->be_flag & 2)) {
             PSMTXMultVec(inv, &em->pos, &v);
             if (v.x < -2000.0f) {
                 continue;

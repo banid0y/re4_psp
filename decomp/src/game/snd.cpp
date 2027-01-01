@@ -575,6 +575,19 @@ int emSeCheck(u16* blk, u16* call_no, int id)
                 *blk = i + 8;
             }
             break;
+#ifdef RE4_PSP   // PS2 16D8A8: enemy 44 uses the bank of 15; the banks of 42, 43, 3F, 4E carry their PS2 number (em.h SW_EM)
+        case 0x74:
+            if (pSnd->snd_em_id[i] == 0x15) {
+                *blk = i + 8;
+            }
+            break;
+        case 0x70 ... 0x73:
+        case 0x75 ... 0x7E:
+            if (pSnd->snd_em_id[i] == id - 0x30) {
+                *blk = i + 8;
+            }
+            break;
+#endif
         default:
             if (pSnd->snd_em_id[i] == id) {
                 *blk = i + 8;
@@ -1434,7 +1447,12 @@ void SndWatcher()
         }
     }
 
+#ifdef RE4_PSP
+    extern int re4_typewriter;
+    if (!StaFlagChk(pG, STA_SUB_SCRN) && !re4_typewriter && pSnd->room_ok != 0) {
+#else
     if (!StaFlagChk(pG, STA_SUB_SCRN) && !SysFlagChk(pG, SYS_TYPEWRITER) && pSnd->room_ok != 0) {
+#endif
         at = FlrAtCheck(2, &pPL->pos, 0xFF);
         if (at != NULL) {
             b = &at->bgmctrl;

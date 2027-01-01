@@ -70,6 +70,9 @@ asm(".comm common_" EM10_STR(REL_MODULE) ",52,4");
 // Routine dispatch tables (.data).
 static void em10_R0_Init(cEm10* em);
 static void em10_R0_Move(cEm10* em);
+#ifdef RE4_PSP
+static int em10_rtnBad(cEm10* em, Em10Func f, int over);
+#endif
 static void em10_R0_Damage(cEm10* em);
 static void em10_R0_Die(cEm10* em);
 static void em10DmSetWep00(cEm10* em);
@@ -2541,6 +2544,11 @@ void cEm10::move()
         w->Poison_wait--;
     }
     w->Atk_trg = 0;
+#ifdef RE4_PSP
+    if (r_no_0 > 4) {
+        em10_rtnBad(this, 0, 1);
+    }
+#endif
     Em10_R0_move_tbl[r_no_0](this);
     if (r_no_0 == 0xFF) {
         EmMgr.destroy(this);
@@ -2810,7 +2818,7 @@ static u8 em10FreeRouteSlot(cEm10* em)
 {
     u8 used[8] = {0};
     for (cEm* e = EmMgr.getActiveWork(); e; e = EmMgr.getNext(e)) {
-        if (e != em && e->isAlive() && e->id >= 0x10 && e->id <= 0x20 && e->r_no_0 != 0 && e->hp > 0) {
+        if (e != em && e->isAlive() && IsGanado(e->id) && e->r_no_0 != 0 && e->hp > 0) {
             used[EM10_WK(e)->Route_slot & 7]++;
         }
     }
@@ -3497,8 +3505,24 @@ static void em10_R0_Init(cEm10* em)
 }
 
 // R0 == 1: normal life. Runs the branch check and the move handler of routine r_no_1 (Em10_R1_move_tbl).
+#ifdef RE4_PSP
+static int em10_rtnBad(cEm10* em, Em10Func f, int over)
+{
+    if (f != 0 && !over) {
+        return 0;
+    }
+    OSReport("em10: no routine id %x type %d list %d r %d %d %d %d, hp %d\n", em->id, em->type, em->emset_no, em->r_no_0, em->r_no_1,
+             em->r_no_2, em->r_no_3, em->hp);
+    return 1;
+}
+#endif
 static void em10_R0_Move(cEm10* em)
 {
+#ifdef RE4_PSP
+    if (em10_rtnBad(em, Em10_R1_move_tbl[em->r_no_1 * 2 % 220], em->r_no_1 >= 110)) {
+        return;
+    }
+#endif
     Em10_R1_move_tbl[em->r_no_1 * 2](em);
     Em10_R1_move_tbl[em->r_no_1 * 2 + 1](em);
 }
@@ -5656,10 +5680,7 @@ static void em10_R1_R100Cliff(cEm10* em)
                 if (!e->isAlive()) {
                     continue;
                 }
-                if (e->id <= 0xF) {
-                    continue;
-                }
-                if (e->id > 0x20) {
+                if (!IsGanado(e->id)) {
                     continue;
                 }
                 if (e->hp <= 0) {
@@ -13553,6 +13574,11 @@ void em10CamMoveTakeaway(cEm10* em)
 static void em10_R0_Damage(cEm10* em)
 {
     EM10_WK(em)->Be_flg |= 8;
+#ifdef RE4_PSP
+    if (em10_rtnBad(em, Em10_R1_dmg_tbl[em->r_no_1 % 22], em->r_no_1 >= 22)) {
+        return;
+    }
+#endif
     Em10_R1_dmg_tbl[em->r_no_1](em);
 }
 
@@ -15952,6 +15978,11 @@ static void em10_R1_Dm_TakeAway(cEm10* em)
 static void em10_R0_Die(cEm10* em)
 {
     EM10_WK(em)->Be_flg |= 8;
+#ifdef RE4_PSP
+    if (em10_rtnBad(em, Em10_R1_die_tbl[em->r_no_1 % 6], em->r_no_1 >= 6)) {
+        return;
+    }
+#endif
     Em10_R1_die_tbl[em->r_no_1](em);
 }
 

@@ -1255,6 +1255,9 @@ extern "C" unsigned re4_scene_test(unsigned read_no)
             }
         }
     }
+    if (s_mode > 0 && StaFlagChk(pG, STA_SUB_SCRN)) {   // the room lies swapped out under the sub screen
+        return read_no % 30 < 2 ? 0x200 : 0;
+    }
     if (s_mode > 0 && pPL) {
         check_tpl(read_no);
         if (s_trace && read_no % s_trace == 0) {
