@@ -216,7 +216,11 @@ void cPlKlauser::transMove()
 // pl_R1_KlauserAttack, krEffWait = -1 (glow off). Returns 1 when the routine was taken.
 int cPlKlauser::checkXbutton()
 {
+#ifdef RE4_PSP   // PSP: d-pad up (0x0008) instead of X (Circle), for Krauser alone; a choice of this port, not the PS2's
+    if ((Joy[0].trg & 0x0008) && !StaFlagChk(pG, STA_KLAUSER_TRANSFORM) && krEffWait == 0) {
+#else
     if ((Joy[0].trg & 0x400) && !StaFlagChk(pG, STA_KLAUSER_TRANSFORM) && krEffWait == 0) {
+#endif
         pFuncAux = pl_R1_KlauserAttack;
         r_no_0 = 0;
         r_no_1 = 0xA;
