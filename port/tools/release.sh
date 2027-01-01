@@ -50,7 +50,7 @@ import re, sys
 s = open(sys.argv[1]).read()
 s = re.sub(r"  - only to build from source:.*\n", "", s)
 s = re.sub(r"## For developers\n.*?(?=## Credits)", "", s, flags=re.S)
-s = re.sub(r"\]\((?!http|#)", "](https://github.com/bruder-grimm/re4_psp/blob/main/", s)   # the docs are not in the zip
+s = re.sub(r"\]\((?!http|#)", "](https://github.com/banid0y/re4_psp/blob/main/", s)   # the docs are not in the zip
 open(sys.argv[2], "w").write(s)
 PY
 python3 - $R <<'PY'

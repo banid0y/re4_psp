@@ -45,7 +45,7 @@ leaves about 3 MB of memory free on the PSP: turn plugins off.
    sudo apt install build-essential python3 python3-venv ffmpeg zip unzip
    ```
 
-2. **Download** the newest `re4-psp-....zip` from [Releases](https://github.com/bruder-grimm/re4_psp/releases/latest) and unpack it.
+2. **Download** the newest `re4-psp-....zip` from [Releases](https://github.com/banid0y/re4_psp/releases/latest) and unpack it.
 
 3. **Convert your disc.** Set up Python once in the unpacked folder:
 
@@ -160,8 +160,8 @@ All of them: [docs/bugs.md](docs/bugs.md). The ones you will notice:
 2. Hold SELECT and press Circle: the screenshot goes to `PSP/GAME/RE4PSP` as `shot_r101_00.png`. If the game is frozen, take a photo.
 3. Copy `log.txt` from that folder **before you start the game again** (afterwards it is `log_prev.txt`). After an error screen, also
    `boot.txt`.
-4. If it is not in [docs/bugs.md](docs/bugs.md) or the [open issues](https://github.com/bruder-grimm/re4_psp/issues), open an
-   [issue](https://github.com/bruder-grimm/re4_psp/issues/new) with the room number, release name, PSP model and firmware, what
+4. If it is not in [docs/bugs.md](docs/bugs.md) or the [open issues](https://github.com/banid0y/re4_psp/issues), open an
+   [issue](https://github.com/banid0y/re4_psp/issues/new) with the room number, release name, PSP model and firmware, what
    happened, and these files.
 
 **Never attach game data**: no disc image, nothing from the `disc` folder.
