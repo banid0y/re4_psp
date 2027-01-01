@@ -27,6 +27,10 @@ import sndconv   # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 AFS_BASE = {0: 1, 1: 82}                  # fn_0016c210
 BLK_NAME = {0: "bgm", 1: "evt"}
+# The disc's hed ends at RIT 0x3E, but its AFS goes on (st060.adx...). The Mercenaries ask for 0x3F-0x42 (Leon, Ada, Krauser,
+# HUNK: SLUS_211.34 3AA398, the game's own table); without an entry SndStrReq refused them and the mode had no music. The PS2
+# hed has no volume for them: they get the entry of 0x3D, the theme of the fifth character (Wesker).
+MERC_RITS, MERC_LIKE = range(0x3F, 0x43), 0x3D
 be32 = lambda b, o: struct.unpack_from(">I", b, o)[0]
 
 
@@ -59,6 +63,10 @@ def rits(hed):
         num, sbh, rit = be32(hed, base), base + be32(hed, base + 4), base + be32(hed, base + 8)
         out[blk] = (num, [sbh + be32(hed, sbh + 4 * struct.unpack_from(">h", hed, rit + 0x10 * i)[0]) for i in range(num)],
                     [hed[rit + 0x10 * i:rit + 0x10 * i + 0x10] for i in range(num)])
+    num, shds, ritb = out[0]
+    if num == MERC_RITS.start:
+        n = len(MERC_RITS)
+        out[0] = (num + n, shds + [shds[MERC_LIKE]] * n, ritb + [ritb[MERC_LIKE]] * n)
     return out
 
 

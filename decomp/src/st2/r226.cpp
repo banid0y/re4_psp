@@ -140,6 +140,11 @@ static inline void r226_setEmAll(int noSuspend, int event)
         if (R226EmNo[i] == skip) {
             continue;
         }
+#ifdef RE4_PSP   // not in the PS2's table of 11 (st2_3.rel data 26FE0): R226Main brings these two later
+        if (R226EmNo[i] == 0xB3 || R226EmNo[i] == 0xB5) {
+            continue;
+        }
+#endif
         if (r226_work->em[R226EmIdx[i]].isActive() == 0) {
             r226_work->em[R226EmIdx[i]].setEm(R226EmNo[i], -1, 0, 1, 1);
         }
@@ -361,6 +366,23 @@ void R226Main()
         RmfFlagOn(pG, RMF_PLAYER_DIE_ING);
         playerRunDieSet(0, 1);
     }
+#ifdef RE4_PSP
+    // The PS2's (st2_3.rel 1A07C, not in the GameCube code): with the statue awake, 0xB3 and then 0xB5 join the chase,
+    // one per frame this holds: Room_flg[2] 0x01000000 or 0x00800000, and fewer than 11 alive.
+    else if (!RsfCheck(G_ROOM_ID, 20) && RsfCheck(G_ROOM_ID, 9) && (pG->Room_flg[2] & 0x01800000) &&
+             SceCountEmAlive(0x10, 0x20) < 11) {
+        if (!RsfCheck(G_ROOM_ID, 18)) {
+            r226_work->em[3].setEm(0xB3, -1, 0, 1, 1);
+            r226_work->em[3].setNoSuspend(0);
+            RsfSet(G_ROOM_ID, 18);
+        } else if (!RsfCheck(G_ROOM_ID, 19)) {
+            r226_work->em[5].setEm(0xB5, -1, 0, 1, 1);
+            r226_work->em[5].setNoSuspend(0);
+            RsfSet(G_ROOM_ID, 19);
+            RsfSet(G_ROOM_ID, 20);
+        }
+    }
+#endif
 }
 
 // One frame in: set the 13 chase enemies from the list.

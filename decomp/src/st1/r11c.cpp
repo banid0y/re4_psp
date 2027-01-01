@@ -20,6 +20,7 @@
 #include "emwindow.h"
 #include "em_set.h"
 #include "em_wrap.h"
+#include "em10.h"
 #include "pl14.h"
 #include "etc_model.h"
 #include "read.h"
@@ -72,6 +73,9 @@ struct R11cWork {
     int effGate;             // 0xFC  EspPullCoreKind of the gate effect
     u32 seGear;              // 0x100 SndCall handle of the gears
     u32 seGate;              // 0x104 SndCall handle of the gate
+#ifdef RE4_PSP
+    int ladderTime[4];       // PS2 (0x108): frames until a pushed down ladder stands again
+#endif
 };
 
 static R11cWork* r11c_work;
@@ -101,6 +105,57 @@ static inline u32 r11c_emDead(u32 no)
     }
     return v;
 }
+
+#ifdef RE4_PSP
+// PSP port: the three helpers of the PS2 siege (st1_3.rel 0xf2c8, 0xf3f8, 0xf500).
+static const int r11c_ladderTime[4] = {60, 150, 210, 300};
+
+// A pushed down ladder is put back up after its time.
+static void r11c_resetLadders()
+{
+    for (int i = 0; i < 4; i++) {
+        cObjLadder* l = W->ladder[i];
+
+        if (l && l->getStatus() == 1 && --W->ladderTime[i] <= 0) {
+            W->ladderTime[i] = r11c_ladderTime[Rnd() & 3];
+            l->setReset(1);
+        }
+    }
+}
+
+// Sends a Ganado up ladder `no`, if it stands.
+static void r11c_climbLadder(cEm* e, int no)
+{
+    if (no < 0 || no >= 4) {
+        return;
+    }
+    cObjLadder* l = W->ladder[no];
+
+    if (!l || l->getStatus() != 0) {
+        return;
+    }
+    Rnd();
+    if (e) {
+        EM10_WK(e)->pLadder = l;
+        l->setClimb();
+        e->setRno(1, 0x40, 0, 0);
+    }
+}
+
+// A dead Ganado that may come back is sent in again; 1 if it was.
+static int r11c_resetEm(cEm* e, int* count)
+{
+    if (((cEmGanado*) e)->ckResetEnable() != 1) {
+        return 0;
+    }
+    if (r11c_save()->flags & 0x02000000) {
+        ((cEmGanado*) e)->chgSet(0xE);
+    }
+    ((cEmGanado*) e)->setReset();
+    (*count)++;
+    return 1;
+}
+#endif
 
 void r11c_eventInit();
 static void r11c_EventBesiegedStart();
@@ -431,6 +486,109 @@ static void r11c_EventBesiegedStart()
     if (getRoomEtcWindow(0x15, &win, 1)) {
         win->SetEnableFence(0, 1);
     }
+#ifdef RE4_PSP
+    // PSP port: the siege of the PS2 (st1_3.rel 0xfa6c). Five Ganado at most are alive at a time, one is sent in per
+    // frame, and with RMF_EMSET_2F the second set comes up the ladders. The GameCube keeps nine in the room.
+    static const u32 listA[5] = {0xC9, 0xCA, 0xCC, 0xCE, 0xCF};
+    static const u32 listB[5] = {0x99, 0x9A, 0x9C, 0x9D, 0x9F};
+    static const int ladderNo[5] = {1, -1, 3, 0, 2};
+    cEm* emA[5];
+    cEm* emB[5];
+
+    for (i = 0; i < 5; i++) {
+        emA[i] = 0;
+        emB[i] = 0;
+    }
+    for (i = 0; i < 5; i++) {
+        e = EmSetFromList2(listA[i], 0);
+        if (e) {
+            emA[i] = e;
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        W->ladderTime[i] = r11c_ladderTime[i];
+    }
+    kill = 0;
+    t = 0;
+    while (1) {
+        if (RmfFlagChk(pG, RMF_LUIS_ANGRY)) {
+            SceEventStart(0);
+            SndRoomStrStop(3);
+            SysFlagOn(pG, SYS_SCREEN_STOP);
+            SceDestroyEm(0x10, 0x20);
+            SceSleep(2);
+            InitModule(SearchEmModule(0x13));
+            EvtMgr.EvtReadExec("event/evd/r11cs20.evd", 0, EvtReadFlagDiedemo);
+            SceEventEnd(0);
+            SceExit();
+        }
+        if (SceCountEmAlive(0x10, 0x20) < 5) {
+            for (i = 0; i < 5; i++) {
+                if (RmfFlagChk(pG, RMF_EMSET_2F)) {
+                    e = emB[i];
+                    if (!e) {
+                        e = EmSetFromList2(listB[i], 0);
+                        if (!e) {
+                            continue;
+                        }
+                        emB[i] = e;
+                        kill++;
+                    } else if (!r11c_resetEm(e, &kill)) {
+                        continue;
+                    }
+                    r11c_climbLadder(e, ladderNo[i]);
+                    break;
+                }
+                e = emA[i];
+                if (!e) {
+                    e = EmSetFromList2(listA[i], 0);
+                    if (!e) {
+                        continue;
+                    }
+                    emA[i] = e;
+                    kill++;
+                    break;
+                }
+                if (r11c_resetEm(e, &kill)) {
+                    break;
+                }
+            }
+        }
+        t++;
+        if (t == 3600) {
+            r11c_save()->flags |= 0x02000000;
+            W->ashley->set = 2;
+            if (getRoomEtcLadder(6, &ladder, 1)) {
+                ladder->setOn();
+            }
+            if (getRoomEtcLadder(7, &ladder, 1)) {
+                ladder->setOn();
+            }
+            if (getRoomEtcLadder(8, &ladder, 1)) {
+                ladder->setOn();
+            }
+            if (getRoomEtcLadder(9, &ladder, 1)) {
+                ladder->setOn();
+            }
+        }
+        if (r11c_save()->flags & 0x02000000) {
+            r11c_resetLadders();
+        }
+        if (kill >= (pG->game_mode < 4 ? 30 : 40) || t >= (pG->game_mode < 4 ? 7200 : 9000) || DebugTrg(0) == 1) {   // PS2: shorter on Easy
+            break;
+        }
+        SceSleep(1);
+    }
+    n = 0;
+    for (i = 0; i < 5; i++) {
+        if (emA[i]) {
+            em[n++] = emA[i];
+        }
+        if (emB[i]) {
+            em[n++] = emB[i];
+        }
+    }
+#else
     n = 0;
     e = EmSetFromList2(0xC9, 0);
     if (e) {
@@ -525,6 +683,7 @@ static void r11c_EventBesiegedStart()
         SceDebugDisp("E[%d]", 40 - kill);
         SceSleep(1);
     }
+#endif
     EffectEspDelete(0, ESP_CORE_KIND_ROOM00, 0, 0);
     EffectEspgenDelete(0, ESP_CORE_KIND_ROOM00, 0);
     EffectEfmDelete(0, ESP_CORE_KIND_ROOM00, 0);

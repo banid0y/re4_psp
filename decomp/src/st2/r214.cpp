@@ -426,7 +426,11 @@ static void r214_checkEmReset()
                 }
             }
         }
+#ifdef RE4_PSP   // the PS2's (st2_2.rel E430): eight come before the wave is over
+        if (n > 7) {
+#else
         if (n > 3) {
+#endif
             break;
         }
         SceSleep(1);

@@ -31,6 +31,7 @@
 #include "light.h"
 #include "scroll.h"
 #include "cam_ctrl.h"
+#include "mercenaries.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -1139,6 +1140,121 @@ static void check_tpl(unsigned read_no)
 }
 extern "C" unsigned re4_scene_test(unsigned read_no)
 {
+    static int nodeath = -1;  // test switch nodeath.txt: the player's life stays full (scripted runs through enemies)
+    if (nodeath < 0) {
+        char v[4];
+        nodeath = glue_switch_text("nodeath.txt", v, sizeof v) != 0;
+    }
+    if (nodeath && pPL) {
+        pG->pl_life = pG->pl_life_max;
+    }
+    static int lowlife = -1;  // test switch lowlife.txt "N": from read N on the player has 1 point of life (the next hit kills)
+    if (lowlife < 0) {
+        char v[16] = {0};
+        lowlife = glue_switch_text("lowlife.txt", v, sizeof v) ? atoi(v) + 1 : 0;
+    }
+    if (lowlife && pPL && read_no >= (unsigned)lowlife && pG->pl_life > 1) {
+        pG->pl_life = 1;
+    }
+    static int takeaway = -1;  // test switch takeaway.txt "N": at read N Ashley stands by the player and the nearest Ganado
+    static cEm *carrier;       // takes her on his shoulder (em10 routine 0x3A); 200 reads later he dies, she is dropped
+    if (takeaway < 0) {
+        char v[16];
+        takeaway = glue_switch_text("takeaway.txt", v, sizeof v) ? atoi(v) : 0;
+    }
+    if (takeaway > 0 && pPL) {
+        if (read_no == (unsigned)takeaway - 60 && pSUB == 0) {
+            Vec her = {pPL->pos.x + 300.0f, pPL->pos.y, pPL->pos.z};
+            SubCharInit(1, &her, 0.0f);
+            StaFlagOn(pG, STA_SUB_ASHLEY);
+        }
+        if (read_no == (unsigned)takeaway && pSUB) {
+            f32 best = 1e30f;
+            for (int i = 0; i < (int)EmMgr.getArrayNum(); i++) {
+                cEm *em = EmMgr.fastAt(i);
+                if (em && em->isAlive() && em != pPL && em->id >= 0x10 && em->id <= 0x20 && em->r_no_0 == 1) {
+                    f32 dx = em->pos.x - pPL->pos.x, dz = em->pos.z - pPL->pos.z, d = dx * dx + dz * dz;
+                    if (d < best) {
+                        best = d;
+                        carrier = em;
+                    }
+                }
+            }
+            if (carrier) {
+                Vec p = {pSUB->pos.x + 120.0f, pSUB->pos.y, pSUB->pos.z};
+                carrier->setPos(&p);
+                carrier->r_no_1 = 0x3A;
+                carrier->r_no_2 = 0;
+                carrier->r_no_3 = 0;
+            }
+            glue_log("takeaway: read %u carrier %d ashley %d\n", read_no, carrier != 0, pSUB != 0);
+        }
+        if (read_no == (unsigned)takeaway + 200 && carrier) {
+            carrier->hp = 0;
+            carrier->r_no_0 = 3;
+            carrier->r_no_1 = 0;
+            carrier->r_no_2 = 0;
+            carrier->r_no_3 = 0;
+            glue_log("takeaway: read %u carrier killed, ashley routine %d %d %d\n", read_no, pSUB ? pSUB->r_no_0 : -1, pSUB ? pSUB->r_no_1 : -1, pSUB ? pSUB->r_no_2 : -1);
+        }
+        if (read_no > (unsigned)takeaway && read_no < (unsigned)takeaway + 420 && read_no % 30 == 0 && pSUB) {
+            glue_log("takeaway: read %u ashley routine %d %d %d life %d\n", read_no, pSUB->r_no_0, pSUB->r_no_1, pSUB->r_no_2, (int)(s16)pG->ashley_life);
+        }
+    }
+    static int roam = -1;  // test switch roam.txt "N": every N reads the player is put where the next Ganado of the room's list stands
+    static int roam_at;
+    if (roam < 0) {
+        char v[16];
+        roam = glue_switch_text("roam.txt", v, sizeof v) ? atoi(v) : 0;
+    }
+    if (roam > 0 && pPL && read_no > 1400 && read_no % (unsigned)roam == 0) {
+        for (int k = 0; k < 256; k++) {
+            EM_LIST *l = &pG->Em_list[roam_at = (roam_at + 7) & 255];
+            if (l->id >= 0x10 && l->id <= 0x20 && l->room == pG->room_id && (l->pos[0] || l->pos[2])) {
+                Vec p = {l->pos[0] * 10.0f, l->pos[1] * 10.0f + 50.0f, l->pos[2] * 10.0f};
+                pPL->setPos(&p);
+                glue_log("roam: read %u entry %d at %.0f %.0f %.0f (entry room %x, room %x)\n", read_no, roam_at, p.x, p.y, p.z, l->room, pG->room_id);
+                break;
+            }
+            if (k == 255) {
+                glue_log("roam: read %u no entry (entry 0: id %x room %x, room now %x)\n", read_no, pG->Em_list[0].id, pG->Em_list[0].room, pG->room_id);
+            }
+        }
+    }
+    static int killem = -1;  // test switch killem.txt "N": every N reads one walking Ganado dies the normal way
+    if (killem < 0) {
+        char v[16];
+        killem = glue_switch_text("killem.txt", v, sizeof v) ? atoi(v) : 0;
+    }
+    if (killem > 0 && pPL && read_no % (unsigned)killem == 0) {
+        for (int i = 0; i < (int)EmMgr.getArrayNum(); i++) {
+            cEm *em = EmMgr.fastAt(i);
+            if (em && em->isAlive() && em != pPL && em->id >= 0x10 && em->id <= 0x20 && em->r_no_0 == 1) {
+                em->hp = 0;
+                em->r_no_0 = 3;
+                em->r_no_1 = 0;
+                em->r_no_2 = 0;
+                em->r_no_3 = 0;
+                break;
+            }
+        }
+        if (read_no % 600 == 0) {
+            glue_log("killem: read %u kills %d\n", read_no, MercSysWk.kill);
+        }
+    }
+    static int noenemy = -1;  // test switch noenemy.txt: the Ganado (ids 0x10-0x20) are taken out as they come
+    if (noenemy < 0) {
+        char v[4];
+        noenemy = glue_switch_text("noenemy.txt", v, sizeof v) != 0;
+    }
+    if (noenemy && pPL) {
+        for (int i = 0; i < (int)EmMgr.getArrayNum(); i++) {
+            cEm *em = EmMgr.fastAt(i);
+            if (em && em->isAlive() && em != pPL && em->id >= 0x10 && em->id <= 0x20) {
+                EmMgr.destroy(em);
+            }
+        }
+    }
     if (s_mode > 0 && pPL) {
         check_tpl(read_no);
         if (s_trace && read_no % s_trace == 0) {
@@ -1214,6 +1330,14 @@ extern "C" unsigned re4_scene_test(unsigned read_no)
         }
     }
     s_read = read_no;
+    static int only_room = -1;  // test switch sceneroom.txt "40e": the scenes wait until the player is in this room
+    if (only_room < 0) {
+        char v[16];
+        only_room = glue_switch_text("sceneroom.txt", v, sizeof v) ? (int)strtol(v, 0, 16) : 0;
+    }
+    if (only_room && pG->room_id != only_room) {
+        return 0;
+    }
     if (s_mode == 0 || pPL == 0 || pG->room_id == 0x120 || read_no < 360) {
         return 0;
     }

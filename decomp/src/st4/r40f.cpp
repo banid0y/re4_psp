@@ -170,11 +170,32 @@ static void R40fDoorSwitchMain()
             r40f_work->bomb0.destroy();
             r40f_work->bomb1.destroy();
             if (RsfCheck(G_ROOM_ID, 6) == 0) {
+#ifdef RE4_PSP
+                // PS2 (st4_0.rel 0x13704): the guards only fill the room up to nine Ganados
+                int alive = SceCountEmAlive(0x10, 0x20);
+
+                if (alive < 5) {
+                    r40f_work->em0.setEm(0xA8, -1, 1, 1, 1);
+                }
+                if (alive < 6) {
+                    r40f_work->em1.setEm(0xA9, -1, 1, 1, 1);
+                }
+                if (alive < 7) {
+                    r40f_work->em2.setEm(0xAA, -1, 1, 1, 1);
+                }
+                if (alive < 8) {
+                    r40f_work->em3.setEm(0xAB, -1, 1, 1, 1);
+                }
+                if (alive < 9) {
+                    r40f_work->em4.setEm(0xAC, -1, 1, 1, 1);
+                }
+#else
                 r40f_work->em0.setEm(0xA8, -1, 1, 1, 1);
                 r40f_work->em1.setEm(0xA9, -1, 1, 1, 1);
                 r40f_work->em2.setEm(0xAA, -1, 1, 1, 1);
                 r40f_work->em3.setEm(0xAB, -1, 1, 1, 1);
                 r40f_work->em4.setEm(0xAC, -1, 1, 1, 1);
+#endif
                 r40f_work->em0.setNoSuspend(1);
                 r40f_work->em1.setNoSuspend(1);
                 r40f_work->em2.setNoSuspend(1);

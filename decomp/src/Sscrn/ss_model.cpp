@@ -270,10 +270,16 @@ void ashleyModelInit()
     static f32 ashley_scale[1] = {1.0f};
 
     m->modelInit(PL_ARC(4), PL_ARC(5));
+#if RE4_PSP
+    // PSP port: the PS2 parts (sscrn.rel 0x19048). In the PS2 archive 6, 7, 9 and 10 are empty: 10 gives the texture
+    // file as a model, and the screen stayed black for the whole Ashley chapter.
+    m->addModel(ssModInfoMgr.create(PL_ARC(8), PL_ARC(11)));
+#else
     m->addModel(ssModInfoMgr.create(PL_ARC(7), PL_ARC(9)));
     m->addModel(ssModInfoMgr.create(PL_ARC(6), PL_ARC(11)));
     m->addModel(ssModInfoMgr.create(PL_ARC(8), PL_ARC(5)));
     m->addModel(ssModInfoMgr.create(PL_ARC(10), PL_ARC(5)));
+#endif
     m->addModel(ssModInfoMgr.create(PL_ARC(17), PL_ARC(5)));
     m->addModel(ssModInfoMgr.create(PL_ARC(20), PL_ARC(5)));
     ssModelLight(m);
@@ -311,7 +317,11 @@ void adaModelInit(u16 no, u16 type)
         wep39Init(0xB);
         break;
     case 0x0A:
+#if RE4_PSP
+        wep40Init(type);
+#else
         wep40Init(0xA);
+#endif
         break;
     case 0x13:
         wep30Init(0x13, type);
@@ -345,7 +355,28 @@ void adaModelInit(u16 no, u16 type)
         ssWepMagazine(wep, no, type);
         break;
     }
+#if RE4_PSP
+    if (pG->pl_costume == 0) {  // PS2 (0x19590): the skirt of the dress
+        cParts* p = m->getPartsPtr(78);
+        if (p) {
+            p->ang.x = -1.2217305f;
+        }
+    }
+#endif
 }
+
+#if RE4_PSP
+// PSP port: in the PS2 ss_wep30/34/38/39/40.dat Ada's right hand comes once per outfit (0 the Mercenaries, 1 Assignment
+// Ada, 3 a third one), so what follows it, the poses included, sits two places further than on the GameCube. With the
+// GameCube numbers the pose was a hand model and she stood in a T pose.
+#define ADA_HAND(n) ((n) + (pG->pl_costume == 1) + 2 * (pG->pl_costume == 3))
+#define ADA_ARC(n) ((n) + 2)
+#define ADA_TEX (pG->pl_costume == 3 ? PL_ARC(16) : PL_ARC(5))
+#else
+#define ADA_HAND(n) (n)
+#define ADA_ARC(n) (n)
+#define ADA_TEX PL_ARC(5)
+#endif
 
 // Ada: the weapon-less pose (wep34: knife?) hands and the weapon data motion.
 void wep34Init(int no)
@@ -354,10 +385,20 @@ void wep34Init(int no)
     cModel* m = ssPlModel;
     cModel* wep = ssWepModel;
 
-    m->addModel(ssModInfoMgr.create(PL_ARC(17), PL_ARC(5)));
-    m->addModel(ssModInfoMgr.create(PL_ARC(18), PL_ARC(5)));
+#if RE4_PSP
+    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, ADA_HAND(4)), ADA_TEX));
+    m->addModel(ssModInfoMgr.create(PL_ARC(18), ADA_TEX));
+    wep->modelInit(PL_ARC(0x6A), PL_ARC(0x6B));
+    wep->pList->pParent = m->getPartsPtr(10);
+    wep->scale.x = wep->scale.y = wep->scale.z = 0.0f;
+    ssModelLight(wep);
+    MotionSetCore(m, &m->Motion, WEP_ARC(wk, 7), 0, 0, 4, 0);
+#else
+    m->addModel(ssModInfoMgr.create(PL_ARC(17), ADA_TEX));
+    m->addModel(ssModInfoMgr.create(PL_ARC(18), ADA_TEX));
     ssModelLight(wep);
     MotionSetCore(m, &m->Motion, WEP_ARC(wk, 4), 0, 0, 4, 0);
+#endif
     wep->be_flag &= ~2;
 }
 
@@ -379,12 +420,12 @@ void wep38Init(int no)
     cModel* m = ssPlModel;
     cModel* wep = ssWepModel;
 
-    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, 6), PL_ARC(5)));
-    m->addModel(ssModInfoMgr.create(PL_ARC(18), PL_ARC(5)));
+    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, ADA_HAND(6)), ADA_TEX));
+    m->addModel(ssModInfoMgr.create(PL_ARC(18), ADA_TEX));
     wep->modelInit(WEP_ARC(wk, 5), WEP_ARC(wk, 4));
     SS_WEP_HANG(m, wep, 10, 22.0f, 0.0f, -5.0f, 1.0f);
     ssModelLight(wep);
-    MotionSetCore(m, &m->Motion, WEP_ARC(wk, 7), 0, 0, 4, 0);
+    MotionSetCore(m, &m->Motion, WEP_ARC(wk, ADA_ARC(7)), 0, 0, 4, 0);
 }
 
 // Ada's machine gun (ss_wep39.dat): as wep38 with its own hand offset.
@@ -394,14 +435,21 @@ void wep39Init(int no)
     cModel* m = ssPlModel;
     cModel* wep = ssWepModel;
 
-    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, 6), PL_ARC(5)));
-    m->addModel(ssModInfoMgr.create(PL_ARC(19), PL_ARC(5)));
+    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, ADA_HAND(6)), ADA_TEX));
+    m->addModel(ssModInfoMgr.create(PL_ARC(19), ADA_TEX));
     wep->modelInit(WEP_ARC(wk, 5), WEP_ARC(wk, 4));
     SS_WEP_HANG(m, wep, 10, 35.0f, -25.0f, 4.0f, 1.0f);
     ssModelLight(wep);
-    MotionSetCore(m, &m->Motion, WEP_ARC(wk, 7), 0, 0, 4, 0);
+    MotionSetCore(m, &m->Motion, WEP_ARC(wk, ADA_ARC(7)), 0, 0, 4, 0);
 }
 
+#if RE4_PSP
+#define ADA_RIFLE_HAND 7  // the PS2 file has a second rifle model (6)
+#define ADA_RIFLE_POSE 10
+#else
+#define ADA_RIFLE_HAND 6
+#define ADA_RIFLE_POSE 7
+#endif
 // Ada's semi-auto rifle (ss_wep40.dat): weapon parented to the right hand, pose motion 7.
 void wep40Init(int no)
 {
@@ -409,15 +457,19 @@ void wep40Init(int no)
     cModel* m = ssPlModel;
     cModel* wep = ssWepModel;
 
-    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, 6), PL_ARC(5)));
-    m->addModel(ssModInfoMgr.create(PL_ARC(20), PL_ARC(5)));
+    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, ADA_HAND(ADA_RIFLE_HAND)), ADA_TEX));
+    m->addModel(ssModInfoMgr.create(PL_ARC(20), ADA_TEX));
+#if RE4_PSP
+    wep->modelInit(WEP_ARC(wk, no == 0 ? 5 : 6), WEP_ARC(wk, 4));  // `no` is the weapon type here (0x19498)
+#else
     wep->modelInit(WEP_ARC(wk, 5), WEP_ARC(wk, 4));
+#endif
     wep->pList->pParent = m->getPartsPtr(10);
     wep->scale.z = 1.0f;
     wep->scale.y = 1.0f;
     wep->scale.x = 1.0f;
     ssModelLight(wep);
-    MotionSetCore(m, &m->Motion, WEP_ARC(wk, 7), 0, 0, 4, 0);
+    MotionSetCore(m, &m->Motion, WEP_ARC(wk, ADA_RIFLE_POSE), 0, 0, 4, 0);
 }
 
 
@@ -432,8 +484,8 @@ void wep30Init(int no, int type)
     void* bin;
     void* tpl;
 
-    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, 4), PL_ARC(5)));
-    m->addModel(ssModInfoMgr.create(PL_ARC(18), PL_ARC(5)));
+    m->addModel(ssModInfoMgr.create(WEP_ARC(wk, ADA_HAND(4)), ADA_TEX));
+    m->addModel(ssModInfoMgr.create(PL_ARC(18), ADA_TEX));
     switch (no) {
     case 0x13:
     default:
@@ -486,20 +538,20 @@ void wep30Init(int no, int type)
     }
     ssModelLight(wep);
     if (ItemMgr.bulletNum(WeaponNo2WeaponId(no, type)) == 0) {
-        MotionSetCore(m, &m->Motion, WEP_ARC(wk, 5), 0, 0, 4, 0);
+        MotionSetCore(m, &m->Motion, WEP_ARC(wk, ADA_ARC(5)), 0, 0, 4, 0);
         wep->be_flag &= ~2;
     } else {
         switch (no) {
         case 0x13:
         case 0x16:
         case 0x17:
-            MotionSetCore(m, &m->Motion, WEP_ARC(wk, 6), 0, 0, 4, 0);
+            MotionSetCore(m, &m->Motion, WEP_ARC(wk, ADA_ARC(6)), 0, 0, 4, 0);
             break;
         case 0x19:
         case 0x1F:
         case 0x20:
-            MotionSetCore(m, &m->Motion, WEP_ARC(wk, 7), 0, 0, 4, 0);
-            MotionSetCore(wep, &wep->Motion, WEP_ARC(wk, 8), 0, 0, 4, 0);
+            MotionSetCore(m, &m->Motion, WEP_ARC(wk, ADA_ARC(7)), 0, 0, 4, 0);
+            MotionSetCore(wep, &wep->Motion, WEP_ARC(wk, ADA_ARC(8)), 0, 0, 4, 0);
             break;
         }
         wep->be_flag |= 2;
@@ -518,7 +570,11 @@ void klauserModelInit(u16 no, u16 type)
     m->modelInit(PL_ARC(4), PL_ARC(5));
     m->addModel(ssModInfoMgr.create(PL_ARC(6), PL_ARC(7)));
     m->addModel(ssModInfoMgr.create(PL_ARC(8), PL_ARC(9)));
+#if RE4_PSP
+    m->addModel(ssModInfoMgr.create(PL_ARC(14), PL_ARC(15)));  // PSP port: the PS2 numbers (0x1aa20)
+#else
     m->addModel(ssModInfoMgr.create(PL_ARC(15), PL_ARC(16)));
+#endif
     m->addModel(ssModInfoMgr.create(PL_ARC(20), PL_ARC(17)));
     ssModelLight(m);
     SS_MODEL_PLACE(m, klauser_pos, klauser_rot, klauser_scale);
@@ -571,7 +627,11 @@ void wep36Init(int no)
     cModel* m = ssPlModel;
     cModel* wep = ssWepModel;
 
+#if RE4_PSP
+    m->addModel(ssModInfoMgr.create(PL_ARC(13), PL_ARC(9)));  // PSP port: the PS2 number (0x1ac5c)
+#else
     m->addModel(ssModInfoMgr.create(PL_ARC(14), PL_ARC(9)));
+#endif
     m->addModel(ssModInfoMgr.create(PL_ARC(18), PL_ARC(17)));
     ssModelLight(wep);
     MotionSetCore(m, &m->Motion, WEP_ARC(wk, 4), 0, 0, 4, 0);
@@ -865,7 +925,11 @@ void weskerModelInit(u16 no, u16 type)
         wep37Init(0);
         break;
     case 0x02:
+#if RE4_PSP
+        wep43Init(type);  // PSP port: the weapon type, as on the PS2 (0x1bb5c)
+#else
         wep43Init(2);
+#endif
         break;
     case 0x06:
         wep44Init(6);
@@ -1072,6 +1136,11 @@ void leonModelInit(u16 no, u16 type)
 
     m->modelInit(PL_ARC(4), PL_ARC(5));
     m->addModel(ssModInfoMgr.create(PL_ARC(10), PL_ARC(5)));
+#if RE4_PSP
+    if (pG->pl_costume >= 1 && pG->pl_costume <= 3) {  // PSP port: as on the PS2 (0x1c5d4) and in the game (pl_leon.cpp)
+        m->addModel(ssModInfoMgr.create(PL_ARC(16), PL_ARC(5)));
+    }
+#endif
     m->addModel(ssModInfoMgr.create(PL_ARC(8), PL_ARC(7)));
     m->addModel(ssModInfoMgr.create(PL_ARC(6), PL_ARC(7)));
     m->addModel(ssModInfoMgr.create(PL_ARC(9), PL_ARC(7)));

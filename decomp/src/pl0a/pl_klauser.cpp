@@ -204,7 +204,11 @@ void cPlKlauser::transMove()
             x898 = 0;
         }
     }
+#ifdef RE4_PSP   // the red glow is a render texture the port does not make: its 8x8 blue stand-in covered the whole arm
+    krModel[2]->be_flag &= ~8;
+#else
     alphaFlag(krModel[2]);
+#endif
 }
 
 // X button (cPlayer::actionSelect / PlKnifeMove): with the arm normal and the effects settled

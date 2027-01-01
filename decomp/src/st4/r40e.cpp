@@ -427,6 +427,9 @@ static void gameResult()
         delete res;
         swap.SwapIn();
     }
+#ifdef RE4_PSP   // the PS2's (st4_0.rel 12C54): what the mode unlocked goes to the system file, as after The Mercenaries
+    CardSysSave();
+#endif
     SysFlagOn(pG, SYS_SOFT_RESET);
 }
 

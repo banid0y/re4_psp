@@ -200,6 +200,13 @@ static void em10_R1_NeckHang(cEm10* em);
 static void plem10_NeckHang(cPlayer* pl);
 static void em10_R1_NeckHang_Luis(cEm10* em);
 static void subem10_NeckHang_Luis(cSubChar* sub);
+// The partner's own motion archive comes from the PS2, where the motions start three slots later than on
+// the GameCube (as game/pl_npc.cpp SUB_MOT_PS2; em10.rel 0x2600c reads slot 0x36, 0x414a8.. 0x46-0x48).
+#ifdef RE4_PSP
+#define SUB_OWN_PS2 3
+#else
+#define SUB_OWN_PS2 0
+#endif
 static void em10_R1_NeckHang_Ashley(cEm10* em);
 static void subem10_NeckHang_Ashley(cSubChar* sub);
 static void em10_R1_Backhold(cEm10* em);
@@ -6940,7 +6947,11 @@ static void em10_R1_Goto(cEm10* em)
             break;
         }
         d2 = (em->pos.x - w->Goto_pos.x) * (em->pos.x - w->Goto_pos.x) + (em->pos.y - w->Goto_pos.y) * (em->pos.y - w->Goto_pos.y) + (em->pos.z - w->Goto_pos.z) * (em->pos.z - w->Goto_pos.z);
+#ifdef RE4_PSP   // the PS2's goto mode 15 (The Mercenaries, em10.rel 0x10bd8): arrived within 3 m, then as 1
+        if (d2 < (w->Goto_mode == 0xF ? 9000000.0f : 250000.0f)) {
+#else
         if (d2 < 250000.0f) {
+#endif
             switch (w->Goto_mode) {
             case 0:
                 break;
@@ -6948,6 +6959,9 @@ static void em10_R1_Goto(cEm10* em)
             case 0xA:
             case 0xB:
             case 0xD:
+#ifdef RE4_PSP
+            case 0xF:
+#endif
                 w->Goto_mode = 0;
                 w->Keep_pos = em->pos;
                 EM10_GOTO_ARRIVE_RTN(EM10_GOTO_ARRIVE_WAIT);
@@ -7000,6 +7014,9 @@ static void em10_R1_Goto(cEm10* em)
             case 7:
             case 0xA:
             case 0xB:
+#ifdef RE4_PSP   // em10.rel 0x10e7c
+            case 0xF:
+#endif
                 em10FindCk(em, 2);
                 if (w->Be_flg & 0x100) {
                     w->Goto_mode = 0;
@@ -13455,7 +13472,7 @@ static void subem10_TakeAway(cSubChar* sub)
         break;
     case 0xC:
         s->subArc = s->subArc2;
-        MotionSetCore(s, &s->Motion, PL_ARC_PTR(s->subArc, 0x33), 0, 0, 1, 0);
+        MotionSetCore(s, &s->Motion, PL_ARC_PTR(s->subArc, 0x33 + SUB_OWN_PS2), 0, 0, 1, 0);
         s->r_no_2++;
     case 0xD:
         if (MotionMove(s, 0)) {
@@ -21368,6 +21385,9 @@ int em10FindCk(cEm10* em, int a)
         case 11:
         case 12:
         case 13:
+#ifdef RE4_PSP   // em10.rel 0x3ad9c
+        case 15:
+#endif
             r = 225000000.0f;
             break;
         default:
@@ -21405,6 +21425,9 @@ int em10FindCk(cEm10* em, int a)
         case 11:
         case 12:
         case 13:
+#ifdef RE4_PSP   // em10.rel 0x3aecc
+        case 15:
+#endif
             if (StaFlagChk(pG, STA_SE_BURST)) {
                 // em3c bell idiom: three identical arms assigning `r` keep the dispatch compares; the
                 // override in the distance block makes the arm sets dead (flow deletes them, the
@@ -23803,7 +23826,7 @@ static void subem10DmGondolaShake(cSubChar* sub)
     StaFlagOn(pG, STA_SUB_CATCHED);
     switch (s->r_no_2) {
     case 0:
-        MotionSetCore(s, &s->Motion, PL_ARC_PTR(s->subArc, 0x43), 0, 3, 1, 0);
+        MotionSetCore(s, &s->Motion, PL_ARC_PTR(s->subArc, 0x43 + SUB_OWN_PS2), 0, 3, 1, 0);
         s->r_no_2++;
     case 1:
         if (MotionMove(s, 0)) {
@@ -23811,7 +23834,7 @@ static void subem10DmGondolaShake(cSubChar* sub)
         }
         break;
     case 2:
-        MotionSetCore(s, &s->Motion, PL_ARC_PTR(s->subArc, 0x44), 0, 3, 1, 0);
+        MotionSetCore(s, &s->Motion, PL_ARC_PTR(s->subArc, 0x44 + SUB_OWN_PS2), 0, 3, 1, 0);
         s->r_no_2++;
     case 3:
         if (MotionMove(s, 0) && s->r_no_3 == 0) {
@@ -23819,7 +23842,7 @@ static void subem10DmGondolaShake(cSubChar* sub)
         }
         break;
     case 4:
-        MotionSetCore(s, &s->Motion, PL_ARC_PTR(s->subArc, 0x45), 0, 3, 1, 0);
+        MotionSetCore(s, &s->Motion, PL_ARC_PTR(s->subArc, 0x45 + SUB_OWN_PS2), 0, 3, 1, 0);
         s->r_no_2++;
     case 5:
         if (MotionMove(s, 0)) {

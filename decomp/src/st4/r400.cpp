@@ -355,6 +355,45 @@ void R400Main()
             if (pG->Room_flg[2] & 0x02000000) {
                 reset_46();
             }
+#ifdef RE4_PSP   // as the PS2's (st4_0.rel 0x63d0): a boss pair that is due waits until fewer than 7 are alive; the
+            // groups at the treasure boxes only come while the player is in the box's zone (Room_flg[2])
+            if ((pG->Room_flg[0] & 0x8000) && r400_work->cnt < 7) {
+                emset_boss(0x11, 0);
+                emset_boss(0x12, 1);
+                pG->Room_flg[0] &= ~0x8000;
+            }
+            if ((pG->Room_flg[0] & 0x4000) && r400_work->cnt < 7) {
+                emset_boss(0x61, 0);
+                emset_boss(0x62, 1);
+                pG->Room_flg[0] &= ~0x4000;
+            }
+            if ((pG->Room_flg[0] & 0x2000) && r400_work->cnt < 7) {
+                emset_boss(0x76, 0);
+                emset_boss(0x77, 1);
+                pG->Room_flg[0] &= ~0x2000;
+            }
+            if (SceAtItemFlgCk(0x80) == 1 && RsfCheck(G_ROOM_ID, 0) == 0 && (pG->Room_flg[2] & 0x00800000)) {
+                RsfSet(G_ROOM_ID, 0);
+                reset_item0();
+            }
+            if (SceAtItemFlgCk(0x81) == 1 && RsfCheck(G_ROOM_ID, 1) == 0 && (pG->Room_flg[2] & 0x00400000)) {
+                RsfSet(G_ROOM_ID, 1);
+                reset_item1();
+            }
+            if (SceAtItemFlgCk(0x82) == 1 && RsfCheck(G_ROOM_ID, 2) == 0 && (pG->Room_flg[2] & 0x00200000)) {
+                RsfSet(G_ROOM_ID, 2);
+                reset_item2();
+            }
+            if (r400_work->base != 0 && r400_work->base - r400_work->cnt > 9 && !(pG->Room_flg[0] & 0x10000000)) {
+                pG->Room_flg[0] |= 0x10000000 | 0x8000;
+            }
+            if (r400_work->base != 0 && r400_work->base - r400_work->cnt > 24 && !(pG->Room_flg[0] & 0x08000000)) {
+                pG->Room_flg[0] |= 0x08000000 | 0x4000;
+            }
+            if (r400_work->base != 0 && r400_work->base - r400_work->cnt > 34 && !(pG->Room_flg[0] & 0x04000000)) {
+                pG->Room_flg[0] |= 0x04000000 | 0x2000;
+            }
+#else
             if (SceAtItemFlgCk(0x80) == 1) {
                 if (RsfCheck(G_ROOM_ID, 0) == 0) {
                     RsfSet(G_ROOM_ID, 0);
@@ -394,6 +433,7 @@ void R400Main()
                     emset_boss(0x77, 1);
                 }
             }
+#endif
         }
     }
 }
@@ -493,15 +533,28 @@ void emset_boss(int no, int dir)
 // Resets list entry `no` (chk: only while fewer than 10 enemies are alive); 1 when it was set.
 int em_reset(int no, int chk)
 {
+#ifdef RE4_PSP   // as the PS2's (st4_0.rel 0x6b90): nobody new while a boss pair waits, 8 alive at most
+    if (pG->Room_flg[0] & 0xE000) {
+        return 0;
+    }
+    if (chk == 1 && r400_work->cnt > 7) {
+        return 0;
+    }
+#else
     if (chk == 1 && r400_work->cnt > 9) {
         return 0;
     }
+#endif
     if (pG->Em_list[no].be_flag & 2) {
         return 0;
     }
     cEmWrap em;
     em.setEm(no, -1, 1, 1, 1);
+#ifdef RE4_PSP
+    em.setGoto(&pPL->pos, 0xF);
+#else
     em.setGoto(&pPL->pos, 0xC);
+#endif
     r400_work->base++;
     r400_work->cnt++;
     SceDebugDisp("RESET[%d]", no);

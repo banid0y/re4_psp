@@ -171,10 +171,30 @@ void r40d_setEmA()
 {
     if (RsfCheck(G_ROOM_ID, 2) == 0) {
         RsfSet(G_ROOM_ID, 2);
+#ifdef RE4_PSP
+        {
+            // PS2 (st4_0.rel 0x10c10..0x10e60): only up to ten Ganados alive
+            int alive = SceCountEmAlive(0x10, 0x20);
+
+            if (alive < 11) {
+                setEm(0x95, -1, 1, 1, 1);
+            }
+            if (alive < 10) {
+                setEm(0x96, -1, 1, 1, 1);
+            }
+            if (alive < 9) {
+                setEm(0x97, -1, 1, 1, 1);
+            }
+            if (alive < 8) {
+                setEm(0x98, -1, 1, 1, 1);
+            }
+        }
+#else
         setEm(0x95, -1, 1, 1, 1);
         setEm(0x96, -1, 1, 1, 1);
         setEm(0x97, -1, 1, 1, 1);
         setEm(0x98, -1, 1, 1, 1);
+#endif
     }
 }
 
@@ -183,9 +203,26 @@ void r40d_setEmB()
 {
     if (RsfCheck(G_ROOM_ID, 3) == 0) {
         RsfSet(G_ROOM_ID, 3);
+#ifdef RE4_PSP
+        {
+            // PS2 (st4_0.rel 0x10c10..0x10e60): only up to ten Ganados alive
+            int alive = SceCountEmAlive(0x10, 0x20);
+
+            if (alive < 11) {
+                setEm(0x9A, -1, 1, 1, 1);
+            }
+            if (alive < 10) {
+                setEm(0x9B, -1, 1, 1, 1);
+            }
+            if (alive < 9) {
+                setEm(0x9C, -1, 1, 1, 1);
+            }
+        }
+#else
         setEm(0x9A, -1, 1, 1, 1);
         setEm(0x9B, -1, 1, 1, 1);
         setEm(0x9C, -1, 1, 1, 1);
+#endif
     }
 }
 
@@ -194,9 +231,26 @@ void r40d_setEmC()
 {
     if (RsfCheck(G_ROOM_ID, 4) == 0) {
         RsfSet(G_ROOM_ID, 4);
+#ifdef RE4_PSP
+        {
+            // PS2 (st4_0.rel 0x10c10..0x10e60): only up to ten Ganados alive
+            int alive = SceCountEmAlive(0x10, 0x20);
+
+            if (alive < 9) {
+                setEm(0x90, -1, 1, 1, 1);
+            }
+            if (alive < 10) {
+                setEm(0x91, -1, 1, 1, 1);
+            }
+            if (alive < 11) {
+                setEm(0x92, -1, 1, 1, 1);
+            }
+        }
+#else
         setEm(0x90, -1, 1, 1, 1);
         setEm(0x91, -1, 1, 1, 1);
         setEm(0x92, -1, 1, 1, 1);
+#endif
     }
 }
 

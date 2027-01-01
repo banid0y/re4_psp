@@ -19,6 +19,7 @@
 #include "etc_model.h"
 #include "player.h"
 #include "pl_sub.h"
+#include "pl_sub.h"
 #include "pl_wep.h"
 #include "motion.h"
 #include "atariInfo.h"
@@ -49,6 +50,9 @@ struct R403Work {
 
 static u8 r403_texTbl[0x20];
 static R403Work* r403_work;
+#ifdef RE4_PSP
+static u32 r403_max = 8;   // the PS2 keeps it in its work (0x30)
+#endif
 
 static Vec r403_pos[3] = {{31558.0f, 8314.0f, 38823.0f}, {49963.0f, 20536.0f, 17277.0f}, {51563.0f, 11411.0f, -5610.0f}};
 static Vec r403_rot[3] = {{0.0f, 2.345f, 0.0f}, {0.0f, -0.9f, 0.0f}, {0.0f, 1.25f, 0.0f}};
@@ -209,6 +213,21 @@ static void r403_DuraluminCaseOpened(int no)
 // Resets list entry `no` (chk: only while fewer than 10 enemies are alive); 1 when it was set.
 static int em_reset(int no, int chk)
 {
+#ifdef RE4_PSP   // as the PS2's (st4_0.rel 0x9d88): 7 or 8 alive at most (R403Main), nobody new during the slide
+    if (chk == 1 && r403_work->cnt >= r403_max) {
+        return 0;
+    }
+    if (pG->Em_list[no].be_flag & 2) {
+        return 0;
+    }
+    if (PlGetStatus() & 0x40000) {
+        return 0;
+    }
+    cEmWrap em;
+    em.setEm(no, -1, 1, 1, 1);
+    em.setCharacter(((u32) Rnd() / 10) & 1 ? 6 : 0);
+    em.setGoto(&pPL->pos, 0xF);
+#else
     if (chk == 1 && r403_work->cnt > 9) {
         return 0;
     }
@@ -218,6 +237,7 @@ static int em_reset(int no, int chk)
     cEmWrap em;
     em.setEm(no, -1, 1, 1, 1);
     em.setGoto(&pPL->pos, 0xC);
+#endif
     r403_work->base++;
     r403_work->cnt++;
     SceDebugDisp("RESET[%d]", no);
@@ -537,6 +557,9 @@ void R403Main()
     SceDebugDisp("");
     SceDebugDisp("");
     SceDebugDisp("");
+#ifdef RE4_PSP   // as the PS2's (st4_0.rel 0xa800): 7 enemies in the zones with the longest views, 8 elsewhere
+    r403_max = (pG->Room_flg[2] & 0x9000D400) ? 7 : 8;
+#endif
     if (!StaFlagChk(pG, STA_EVENT)) {
         if (r403_work->timer == 1 && !(pG->Room_flg[0] & 0x80000000)) {
             r403_work->base = r403_work->cnt;
@@ -549,11 +572,43 @@ void R403Main()
         }
         r403_work->cnt = SceCountEmAlive(0x10, 0x20);
         SceDebugDisp("EM_NUM[%d/%d]", r403_work->cnt, r403_work->base);
+#ifdef RE4_PSP   // as the PS2's: a gatling gunner that is due comes once the count is below the limit, and no zone
+        // refills in a frame in which one is due; zones 0 and 16 refill like the others
+        {
+            int due = 0;
+            if (r403_work->base != 0) {
+                if (!(pG->Room_flg[0] & 0x40000000) && r403_work->base - r403_work->cnt > 19) {
+                    due = 1;
+                }
+                if (!(pG->Room_flg[0] & 0x20000000) && r403_work->base - r403_work->cnt > 44) {
+                    due = 2;
+                }
+            }
+            if (due) {
+                if (r403_work->cnt <= r403_max - 1) {
+                    if (due == 1) {
+                        if (!(pG->Room_flg[0] & 0x40000000)) {
+                            pG->Room_flg[0] |= 0x40000000;
+                            emset_gatling(0x89);
+                        }
+                    } else if (!(pG->Room_flg[0] & 0x20000000)) {
+                        pG->Room_flg[0] |= 0x20000000;
+                        emset_gatling(0x8A);
+                    }
+                }
+                return;
+            }
+        }
+        if (pG->Room_flg[2] & 0x80000000) {
+            reset_40();
+        }
+#else
         if (r403_work->timer > 1800) {
             if (pG->Room_flg[2] & 0x80000000) {
                 reset_40();
             }
         }
+#endif
         if (pG->Room_flg[2] & 0x40000000) {
             reset_41();
         }
@@ -599,11 +654,17 @@ void R403Main()
         if (pG->Room_flg[2] & 0x00010000) {
             reset_4f();
         }
+#ifdef RE4_PSP
+        if (pG->Room_flg[2] & 0x8000) {
+            reset_50();
+        }
+#else
         if (r403_work->timer > 1800) {
             if (pG->Room_flg[2] & 0x8000) {
                 reset_50();
             }
         }
+#endif
         if (pG->Room_flg[2] & 0x4000) {
             reset_51();
         }
@@ -619,6 +680,7 @@ void R403Main()
         if (pG->Room_flg[2] & 0x400) {
             reset_55();
         }
+#ifndef RE4_PSP
         if (r403_work->base != 0 && r403_work->base - r403_work->cnt > 19) {
             if (!(pG->Room_flg[0] & 0x40000000)) {
                 pG->Room_flg[0] |= 0x40000000;
@@ -631,6 +693,7 @@ void R403Main()
                 emset_gatling(0x8A);
             }
         }
+#endif
     }
 }
 

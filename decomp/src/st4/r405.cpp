@@ -125,9 +125,17 @@ void R405Init()
 void R405Main()
 {
     if (RsfCheck(G_ROOM_ID, 1)) {
+#ifdef RE4_PSP   // PS2 (st4_0.rel 0xd854): six refills, with seven or fewer alive
+        if (r405_work->cnt <= 5) {
+#else
         if (r405_work->cnt <= 4) {
+#endif
             if (r405_work->timer <= 0) {
+#ifdef RE4_PSP
+                if ((u32) SceCountEmAlive(0x10, 0x20) <= 7) {
+#else
                 if ((u32) SceCountEmAlive(0x10, 0x20) <= 8) {
+#endif
                     if (pG->Room_flg[2] & 0x20000000) {
                         R405_EmSetEvent(&pG->Em_list[0x10]);
                         R405_EmSetEvent(&pG->Em_list[0x11]);
@@ -314,6 +322,9 @@ static void em_set3()
     if (RsfCheck(G_ROOM_ID, 2) == 0) {
         RsfSet(G_ROOM_ID, 2);
         u32 n = SceCountEmAlive(0x10, 0x20);
+#ifdef RE4_PSP
+        n += 2;   // PS2 (st4_0.rel 0xded0): the three limits are 8, 7 and 6
+#endif
         cEmWrap em0;
         cEmWrap em1;
         cEmWrap em2;

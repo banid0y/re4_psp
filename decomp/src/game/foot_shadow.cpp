@@ -177,6 +177,11 @@ void DrawFootShadow(cModel* pMod)
                 cParts* p = pMod->getPartsPtr(dat->joint);
                 SHD_DISP mid;
                 Vec ofs;
+#ifdef RE4_PSP   // a model without that joint (seen with an enemy taken out in the same frame): a read at address 0x70 halts a PSP
+                if (!p) {
+                    continue;
+                }
+#endif
 
                 {
                     f32 size;

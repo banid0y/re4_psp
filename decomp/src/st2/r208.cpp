@@ -958,7 +958,11 @@ static void atari_exec_B()
 // Area 0x15: group D (behind the gates) when five or fewer are alive.
 static void atari_exec_D()
 {
+#if RE4_PSP   // the PS2's limit (st2_0.rel 13E2C): four or fewer
+    if ((u32) SceCountEmAlive(0x10, 0x20) <= 4) {
+#else
     if ((u32) SceCountEmAlive(0x10, 0x20) <= 5) {
+#endif
         emGroupeD_reset();
     }
 }

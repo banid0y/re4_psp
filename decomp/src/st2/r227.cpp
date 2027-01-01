@@ -566,10 +566,38 @@ void r227_initCargoElv()
     }
 }
 
+#ifdef RE4_PSP
+// The PS2's (st2_3.rel 1EAF8, not in the GameCube code): the last two of the far side come one by one, 0xF7 and then
+// 0xF5, each once fewer than 7 are alive (and not while Room_flg[2] 0x80000000 is set).
+static void r227_setEm3_late()
+{
+    int no = 0;
+
+    for (;;) {
+        if ((u32) SceCountEmAlive(0x10, 0x20) < 7 && !(pG->Room_flg[2] & 0x80000000)) {
+            cEmWrap e;
+
+            e.setEm(no == 0 ? 0xF7 : 0xF5, -1, 0, 1, 1);
+            if (e.isAlive()) {
+                e.setGoto(&pPL->pos, 0xB);
+                e.setCharacter(2);
+            }
+            if (no++ == 1) {
+                break;
+            }
+        }
+        SceSleep(1);
+    }
+}
+#endif
+
 // The enemies of the far side when the room is re-entered after their event.
 static void r227_setEm3_after()
 {
     SceSleep(1);
+#ifdef RE4_PSP
+    SceExec(0x12, (TaskFunc) r227_setEm3_late, 0, 0, SCE_PRIO_DEF_2, 0);
+#endif
     cEmWrap e0;
     cEmWrap e1;
     cEmWrap e2;
@@ -582,8 +610,10 @@ static void r227_setEm3_after()
     e2.setPtr(0xF2, -1, 0);
     e3.setPtr(0xF8, -1, 0);
     e4.setPtr(0xF9, -1, 0);
+#ifndef RE4_PSP   // r227_setEm3_late
     e5.setPtr(0xF7, -1, 0);
     e6.setPtr(0xF5, -1, 0);
+#endif
     e0.setGoto(&pPL->pos, 0xB);
     e0.setCharacter(2);
     e1.setGoto(&pPL->pos, 0xB);
@@ -594,16 +624,21 @@ static void r227_setEm3_after()
     e3.setCharacter(2);
     e4.setGoto(&pPL->pos, 0xB);
     e4.setCharacter(2);
+#ifndef RE4_PSP
     e5.setGoto(&pPL->pos, 0xB);
     e5.setCharacter(2);
     e6.setGoto(&pPL->pos, 0xB);
     e6.setCharacter(2);
+#endif
 }
 
 // The far side enemies with their camera cut.
 static void r227_setEm3()
 {
     RsfSet(G_ROOM_ID, 8);
+#ifdef RE4_PSP
+    SceExec(0x12, (TaskFunc) r227_setEm3_late, 0, 0, SCE_PRIO_DEF_2, 0);
+#endif
     cEmWrap e0;
     cEmWrap e1;
     cEmWrap e2;
@@ -616,8 +651,10 @@ static void r227_setEm3()
     e2.setEm(0xF2, -1, 0, 1, 1);
     e3.setEm(0xF8, -1, 0, 1, 1);
     e4.setEm(0xF9, -1, 0, 1, 1);
+#ifndef RE4_PSP   // r227_setEm3_late
     e5.setEm(0xF7, -1, 0, 1, 1);
     e6.setEm(0xF5, -1, 0, 1, 1);
+#endif
     e1.setGoto(&pPL->pos, 0xB);
     e1.setCharacter(2);
     e2.setGoto(&pPL->pos, 0xB);
@@ -628,8 +665,10 @@ static void r227_setEm3()
     e2.setNoSuspend(1);
     e3.setNoSuspend(1);
     e4.setNoSuspend(1);
+#ifndef RE4_PSP
     e5.setNoSuspend(1);
     e6.setNoSuspend(1);
+#endif
     CamCtrl.CutCall(5);
     while (CamCtrl.IsMotionEnd() == 0) {
         if (Key.trg & 0x20000000ULL) {
@@ -645,8 +684,10 @@ static void r227_setEm3()
     e2.setNoSuspend(0);
     e3.setNoSuspend(0);
     e4.setNoSuspend(0);
+#ifndef RE4_PSP
     e5.setNoSuspend(0);
     e6.setNoSuspend(0);
+#endif
     SceEventEnd(0);
     SceSleep(450);
     e3.setGoto(&pPL->pos, 0xB);
@@ -654,11 +695,15 @@ static void r227_setEm3()
     e4.setGoto(&pPL->pos, 0xB);
     e4.setCharacter(2);
     SceSleep(450);
+#ifndef RE4_PSP
     e5.setGoto(&pPL->pos, 0xB);
     e5.setCharacter(2);
+#endif
     SceSleep(450);
+#ifndef RE4_PSP
     e6.setGoto(&pPL->pos, 0xB);
     e6.setCharacter(2);
+#endif
     SceSleep(450);
 }
 

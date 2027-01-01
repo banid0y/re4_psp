@@ -65,6 +65,14 @@ static void r411_checkDoorUnlock()
     cEmDoor* door;
 
     SceSleep(1);
+#ifdef RE4_PSP   // the PS2's (st4_0.rel 13FE4): the two of list 200 / 201 still standing leave before the leader comes
+    for (int no = 200; no <= 201; no++) {
+        cEm* e = GetEmPtrFromList(no);
+        if (e && (e->be_flag & 0x201) == 1) {
+            EmMgr.destroy(e);
+        }
+    }
+#endif
     cEmWrap em;
     em.setEm(0xE1, -1, 0, 1, 1);
     while (em.isActive() != 0) {
@@ -162,7 +170,11 @@ static void r411_checkEmSet1()
 static void r411_checkEmSet2()
 {
     RsfSet(G_ROOM_ID, 1);
+#ifdef RE4_PSP   // the PS2's limit (st4_0.rel 14614)
+    if ((u32) SceCountEmAlive(GetEmIdFromList(0xE1), -1) <= 7) {
+#else
     if ((u32) SceCountEmAlive(GetEmIdFromList(0xE1), -1) <= 10) {
+#endif
         cEmWrap em0;
         cEmWrap em1;
 

@@ -142,6 +142,9 @@ extern "C" void re4_test_omake(signed char *stage)
     if (glue_switch_text("mode.txt", t, sizeof t)) {  // mode.txt "3" / "5" / "6" (test): Easy, Normal, Professional
         pG->game_mode = t[0] - '0';
     }
+    if (glue_switch_text("pltype.txt", t, sizeof t)) {  // pltype.txt "1" (test): the main game as Ashley, for her rooms (r20d, r20e)
+        pG->pl_type = t[0] - '0';
+    }
     if (!glue_switch_text("omake.txt", t, sizeof t)) {
         return;
     }

@@ -66,6 +66,9 @@ struct R327EmTbl {
 
 
 static R327Work* r327_work;
+#ifdef RE4_PSP
+static void r327_farDelete(int max, int event);
+#endif
 
 
 // The original object's .data is 8-aligned (0x170 in the REL after r320's 0x16c).
@@ -84,6 +87,24 @@ static R327EmTbl r327_appearTbl[2][4] = {
 
 int r327_EnemySetSub(R327EmTbl* a, u32 na, R327EmTbl* b, u32 nb);
 static void r327_EnemySet();
+#ifdef RE4_PSP
+// The PS2's (st3_3.rel 107C0, not in the GameCube code): three of the camp come later, one per frame in which fewer than 8
+// Ganados are alive and Room_flg[2] 0x80000000 is set: 0x8F (the PS2's own, here in the free slot 20), 0x93 and 0x7B.
+static void r327_EnemySetLate()
+{
+    static const R327EmTbl late[3] = {{20, 0x8F}, {10, 0x93}, {2, 0x7B}};
+    u32 i = 0;
+
+    SceSleep(1);
+    while (i < 3) {
+        if ((u32) SceCountEmAlive(0x10, 0x20) < 8 && (pG->Room_flg[2] & 0x80000000)) {
+            r327_work->em[late[i].idx].em.setEm(late[i].id, -1, 0, 1, 1);
+            i++;
+        }
+        SceSleep(1);
+    }
+}
+#endif
 static void r327_GatlingGanadoSet();
 static void r327_GatlingGanadoSetEndProc(int idx);
 static void r327_SwitchOperate(int no);
@@ -129,10 +150,18 @@ void R327Init()
     }
     if (r327_work->first != 0) {
         for (i = 0; i < 11; i++) {
+#ifdef RE4_PSP   // the PS2's nine (st3_3.rel data 1E570): 0x7B and 0x93 come with r327_EnemySetLate
+            if (r327_firstTbl[i].id == 0x7B || r327_firstTbl[i].id == 0x93) {
+                continue;
+            }
+#endif
             r327_work->em[r327_firstTbl[i].idx].em.setEm(r327_firstTbl[i].id, 7, 0, 1, 1);
             r327_work->em[r327_firstTbl[i].idx].set = 1;
             r327_work->em[r327_firstTbl[i].idx].id = r327_firstTbl[i].id;
         }
+#ifdef RE4_PSP
+        SceExec(0x12, (TaskFunc) r327_EnemySetLate, 0, 0, SCE_PRIO_DEF_2, 0);
+#endif
     }
     if (RsfCheck(G_ROOM_ID, 0) && RsfCheck(G_ROOM_ID, 1)) {
         SceAtSetEnable(5, 0);
@@ -233,6 +262,11 @@ int r327_EnemySetSub(R327EmTbl* a, u32 na, R327EmTbl* b, u32 nb)
             break;
         }
     }
+#ifdef RE4_PSP   // the PS2's (st3_3.rel 10A84): the second one only while fewer than 9 of the camp are alive
+    if ((u32) SceCountEmAlive(0x1D, -1) >= 9) {
+        return ret;
+    }
+#endif
     for (i = 0; i < nb; i++) {
         if (r327_work->em[b[i].idx].set == 0) {
             r327_work->em[b[i].idx].em.setEm(b[i].id, 7, 0, 1, 1);
@@ -370,6 +404,9 @@ static void r327_GatlingGanadoSet()
         idx = 3;
         r327_work->em[3].id = 0x7C;
         CamCtrl.CutCall(5);
+#ifdef RE4_PSP   // PS2 (st3_3.rel 0x10f50)
+        r327_farDelete(8, 1);
+#endif
     }
     r327_work->em[idx].em.setNoSuspend(1);
     r327_work->em[idx].em.setFindPL();
@@ -447,6 +484,53 @@ void r327_LampSetEndProc()
     }
 }
 
+#ifdef RE4_PSP
+// PS2 only (st3_3.rel 0x12f20 r327EmFarDelete, and EmFarDelete with the room's handles): while more than
+// `max` Ganados are alive, the active one farthest from the player goes. Never the special types;
+// `event` 1 (the gatling man's arrival): also not the arriving 0x94, 0x96, 0x99, 0x9A and type 11.
+static void r327_farDelete(int max, int event)
+{
+    int over = SceCountEmAlive(0x10, 0x20) - max;
+
+    for (; over > 0; over--) {
+        int best = -1;
+        f32 bestD = 0.0f;
+        int i;
+
+        for (i = 0; i < 32; i++) {
+            cEmWrap* w = &r327_work->em[i].em;
+            cEm* em;
+            u8 t;
+            f32 dx, dy, dz, d;
+
+            if (event && (i == 24 || i == 25 || i == 28 || i == 29)) {   // 0x94, 0x96, 0x99, 0x9A (the PS2's 25, 26, 29, 30)
+                continue;
+            }
+            if (w->isActive() != 1) {
+                continue;
+            }
+            em = w->getPtr();
+            t = em->type;
+            if (t == 22 || t == 2 || t == 5 || t == 6 || t == 10 || t == 13 || (event && t == 11) || (em->flag & 0x10000000)) {
+                continue;
+            }
+            dx = em->pos.x - pPL->pos.x;
+            dy = em->pos.y - pPL->pos.y;
+            dz = em->pos.z - pPL->pos.z;
+            d = dx * dx + dy * dy + dz * dz;
+            if (d > 3000.0f && d > bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        if (best < 0) {
+            break;
+        }
+        r327_work->em[best].em.destroy();
+    }
+}
+#endif
+
 // After the switch was disabled: a group of four appears at one side (both sides when few are left).
 static void r327_GanadoAppearCut()
 {
@@ -457,9 +541,16 @@ static void r327_GanadoAppearCut()
     if (r327_work->first == 0) {
         SceExit();
     }
+#ifdef RE4_PSP   // PS2 (st3_3.rel 0x11428): five stay, and both sides only when one or none of the camp is left
+    r327_farDelete(5, 0);
+    if ((u32) SceCountEmAlive(0x1D, -1) <= 1) {
+        both = 1;
+    }
+#else
     if ((u32) SceCountEmAlive(0x1D, -1) <= 5) {
         both = 1;
     }
+#endif
     SceEventStart(1);
     if (both == 0) {
         side = 0;
@@ -830,6 +921,11 @@ static void r327_EnemySet2nd()
                 SceSleep(1);
             }
             RsfSet(G_ROOM_ID, 16);
+#ifdef RE4_PSP   // the PS2's (st3_3.rel 12BD0)
+            if ((u32) SceCountEmAlive(0x1D, -1) >= 8) {
+                return;
+            }
+#endif
             setEm(0x83, 7, 0, 1, 1);
             setEm(0x84, 7, 0, 1, 1);
         }

@@ -239,6 +239,21 @@ u8 r404_initEmSet()
 
     pl->setPos(b);
     pl->setAng(r);
+#ifdef RE4_PSP   // as the PS2's (st4_0.rel 0xbdc4): 8 enemies (the GameCube: 10) that know where the player is
+    {
+        static const u8 first[3][8] = {{0xC8, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF, 0xD0, 0xD1},
+                                       {0xA0, 0xA1, 0xA2, 0xA3, 0xA5, 0xA6, 0xA7, 0xA8},
+                                       {0xAC, 0xAD, 0xAE, 0xB8, 0xBB, 0xBF, 0xC3, 0xC6}};
+        for (int i = 0; i < 8; i++) {
+            cEmWrap em;
+            em.setEm(first[n][i], -1, 1, 1, 1);
+            if (em.isAlive() == 1) {
+                em.setFindPL();
+                em.setCharacter(((u32) Rnd() / 10) & 1 ? 6 : 0);
+            }
+        }
+    }
+#else
     switch ((u32) n) {
     case 0:
         setEm(0xC8, -1, 1, 1, 1);
@@ -277,10 +292,53 @@ u8 r404_initEmSet()
         setEm(0xC6, -1, 1, 1, 1);
         break;
     }
+#endif
     return n;
 }
 
 // Sets (or resets) list entry `no`; force 0: only while fewer than 10 are alive. 1 when it was set.
+#ifdef RE4_PSP
+// As the PS2's (st4_0.rel 0xbe50 and 0xcf04): 8 alive at most (the GameCube: 10), nobody new during the slide nor while the
+// chainsaw sister is due, goto mode 15, the fifth of each group finds the player at once, and half of them get character 6.
+static int r404_sawDue()
+{
+    return RsfCheck(G_ROOM_ID, 6) == 0 && r404_work->total - r404_work->cnt >= 30;
+}
+static void r404_randChar(cEmWrap* em)
+{
+    em->setCharacter(((u32) Rnd() / 10) & 1 ? 6 : 0);
+}
+int r404_setEm(u32 no, int force)
+{
+    if (force == 0 && (r404_work->cnt > 7 || r404_sawDue())) {
+        return 0;
+    }
+    if (PlGetStatus() & 0x40000) {
+        return 0;
+    }
+    cEmWrap em;
+    if (!(pG->Em_list[no].be_flag & 2)) {
+        em.setEm(no, -1, 1, 1, 1);
+    } else {
+        em.setPtr(no, -1, 1);
+        if (em.ckResetEnable() == 0) {
+            return 0;
+        }
+        em.setReset();
+    }
+    if (no % 5 != 0) {
+        em.setGoto(&pPL->pos, 0xF);
+    } else {
+        em.setFindPL();
+    }
+    if (no != 0xF5 && no != 0xFB) {
+        r404_randChar(&em);
+    }
+    r404_work->total++;
+    r404_work->cnt++;
+    return 1;
+}
+#else
 int r404_setEm(u32 no, int force)
 {
     if (force == 0 && r404_work->cnt > 9) {
@@ -303,6 +361,7 @@ int r404_setEm(u32 no, int force)
     r404_work->cnt++;
     return 1;
 }
+#endif
 
 // Wave 1/4 (area 9): list entries 0xF0..0xF2, 0xE6..0xE8 while fewer than 10 are alive; counts the sets.
 void r404_setEm1_4()
@@ -626,10 +685,17 @@ static void r404_checkEmSetM()
     }
 }
 
+// The most enemies alive for a one-shot wave to come: the GameCube's, the PS2's (st4_0.rel 0xcc6c ... 0xce24)
+#ifdef RE4_PSP
+#define R404_LIM(gc, ps2) ps2
+#else
+#define R404_LIM(gc, ps2) gc
+#endif
+
 // Area poll: one-shot wave 7 when in area 0xF with 10 or fewer alive.
 void r404_checkEmSetE()
 {
-    if (r404_work->cnt <= 0xA && SceAtHitCheck(0xF) == 1) {
+    if (r404_work->cnt <= R404_LIM(0xA, 4) && SceAtHitCheck(0xF) == 1) {
         r404_setEm7();
     }
 }
@@ -637,7 +703,7 @@ void r404_checkEmSetE()
 // Area poll: one-shot wave 8 when in area 0x10 with 10 or fewer alive.
 void r404_checkEmSetF()
 {
-    if (r404_work->cnt <= 0xA && SceAtHitCheck(0x10) == 1) {
+    if (r404_work->cnt <= R404_LIM(0xA, 5) && SceAtHitCheck(0x10) == 1) {
         r404_setEm8();
     }
 }
@@ -648,7 +714,7 @@ void r404_checkEmSetG()
     cEmDoor* door;
 
     getRoomEtcDoor(0x11, &door, 1);
-    if (door != 0 && r404_work->cnt <= 0xF) {
+    if (door != 0 && r404_work->cnt <= R404_LIM(0xF, 6)) {
         if (SceAtHitCheck(0x11) == 1 || (SceAtHitCheck(0x15) == 1 && door->ckOpen() == 1)) {
             r404_setEm9();
         }
@@ -658,7 +724,7 @@ void r404_checkEmSetG()
 // Area poll: one-shot wave 10 when in area 0x12 with 10 or fewer alive.
 void r404_checkEmSetH()
 {
-    if (r404_work->cnt <= 0xA && SceAtHitCheck(0x12) == 1) {
+    if (r404_work->cnt <= R404_LIM(0xA, 5) && SceAtHitCheck(0x12) == 1) {
         r404_setEm10();
     }
 }
@@ -666,7 +732,7 @@ void r404_checkEmSetH()
 // Area poll: one-shot wave 11 when in area 0x13 with 15 or fewer alive.
 void r404_checkEmSetI()
 {
-    if (r404_work->cnt <= 0xF && SceAtHitCheck(0x13) == 1) {
+    if (r404_work->cnt <= R404_LIM(0xF, 6) && SceAtHitCheck(0x13) == 1) {
         r404_setEm11();
     }
 }
@@ -674,7 +740,7 @@ void r404_checkEmSetI()
 // Area poll: one-shot wave 12 when in area 0x14 with 15 or fewer alive.
 void r404_checkEmSetJ()
 {
-    if (r404_work->cnt <= 0xF && SceAtHitCheck(0x14) == 1) {
+    if (r404_work->cnt <= R404_LIM(0xF, 5) && SceAtHitCheck(0x14) == 1) {
         r404_setEm12();
     }
 }
@@ -689,6 +755,11 @@ test:
     if (r404_work->total - r404_work->cnt <= 0x1D) {
         goto sleep;
     }
+#ifdef RE4_PSP   // as the PS2's: she waits until fewer than 8 are alive
+    if (r404_work->cnt > 7) {
+        goto sleep;
+    }
+#endif
     r404_setEmChainSaw();
 }
 
@@ -717,6 +788,12 @@ static void r404_execEmSetCheck()
         r404_work->cnt = SceCountEmAlive(r404_work->emId, -1);
         eprintf(0x1E, 0x8C, 0, 0, "em_num:%d", r404_work->cnt);
         eprintf(0x1E, 0x9C, 0, 0, "total :%d", r404_work->total);
+#ifdef RE4_PSP   // as the PS2's: no wave in a frame in which the chainsaw sister is due
+        if (r404_sawDue()) {
+            SceSleep(1);
+            continue;
+        }
+#endif
         r404_checkEmSetE();
         r404_checkEmSetF();
         r404_checkEmSetG();

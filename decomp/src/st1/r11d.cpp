@@ -593,7 +593,7 @@ static void r11d_checkDoor()
     SceEventEnd(0);
 }
 
-// The enemy waves: one more Ganado every second while fewer than 11 are alive.
+// The enemy waves: one more Ganado every second while fewer than 11 (PSP, as the PS2: 5) are alive.
 static void r11d_checkEmReset()
 {
     int i;
@@ -612,8 +612,19 @@ sleep:
     do {
         SceSleep(1);
     check:;
+#ifdef RE4_PSP   // the PS2's (st1_3.rel 13FF0): the next one comes when fewer than 5 are left, and knows where Leon is
+    } while ((u32) SceCountEmAlive(0x10, 0x20) > 4);
+    {
+        cEmWrap w;
+        w.setEm(t[i], -1, 0, 1, 1);
+        if (w.isAlive()) {
+            w.setFindPL();
+        }
+    }
+#else
     } while ((u32) SceCountEmAlive(0x10, 0x20) > 10);
     setEm(t[i], -1, 0, 1, 1);
+#endif
     // The `do { } while (0)` puts the test's block at loop depth 2 (weighted refs of `i` 5 -> 8), so
     // global-alloc ranks `i` above `t` (r31/r30 as in the original).
     do {

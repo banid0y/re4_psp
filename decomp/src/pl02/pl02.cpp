@@ -213,6 +213,12 @@ void cPlAda::setModel()
     }
     info->be_flag |= 0x40;
     addModel(info);
+#ifdef RE4_PSP
+    info = ModInfoMgr.create(PL_ARC(0xE), PL_ARC(5));  // the PS2 body has one more part (pl02.rel 0x8e4)
+    if (VALID_PTR(info)) {
+        addModel(info);
+    }
+#endif
     TevScaleGroup = 1;
     setFace(0);
     setRightHand(0);

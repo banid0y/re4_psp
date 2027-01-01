@@ -54,6 +54,18 @@ static const AtEffInfo r301_eff_info = {1, {1, 0x2C}, {1, 0x2F}, {1, 0x2E}, {1, 
 
 
 static void r301_checkBgm();
+#ifdef RE4_PSP
+// PS2 (st3_0.rel 0xc7b4 ...): every enemy the three reset tasks add waits until fewer than nine Ganados are alive
+static void r301_waitRoom()
+{
+    while ((u32) SceCountEmAlive(0x10, 0x20) >= 9) {
+        SceSleep(1);
+    }
+}
+#define R301_WAIT() r301_waitRoom()
+#else
+#define R301_WAIT()
+#endif
 static void r301_execContinuePoint_end();
 static void r301_execContinuePoint();
 void r301_initContinuePoint();
@@ -373,6 +385,9 @@ static void r301_checkEmReset1()
     int f1 = 0;
     int f2 = 0;
 
+#ifdef RE4_PSP
+    SceThinOutGanado(7, 1);   // PS2 (st3_0.rel 0xc630): the far ones out of view go, seven stay
+#endif
     em0.setPtr(0x17, -1, 0);
     em1.setPtr(0x18, -1, 0);
     em0.setFlag(1);
@@ -397,11 +412,13 @@ static void r301_checkEmReset1()
 
             for (;;) {
                 if (f0 == 0 && em0.isActive() == 0) {
+                    R301_WAIT();
                     em2.setEm(ids[0], -1, 0, 1, 1);
                     f0 = 1;
                     em2.setFlag(1);
                     em2.setGoto(&pPL->pos, 0xB);
                     SceSleep(200);
+                    R301_WAIT();
                     em3.setEm(ids[1], -1, 0, 1, 1);
                     em3.setFlag(1);
                     em3.setGoto(&pPL->pos, 0xB);
@@ -409,6 +426,7 @@ static void r301_checkEmReset1()
                 if (f1 == 0 && em1.isActive() == 0) {
                     f1 = 1;
                     SceSleep(200);
+                    R301_WAIT();
                     em3.setEm(ids[2], -1, 0, 1, 1);
                     em3.setFlag(1);
                     em3.setGoto(&pPL->pos, 0xB);
@@ -416,6 +434,7 @@ static void r301_checkEmReset1()
                 if (f2 == 0 && em2.isActive() == 0) {
                     f2 = 1;
                     SceSleep(200);
+                    R301_WAIT();
                     em3.setEm(ids[3], -1, 0, 1, 1);
                     em3.setFlag(1);
                     em3.setGoto(&pPL->pos, 0xB);
@@ -458,15 +477,18 @@ static void r301_checkEmReset2()
                     // this copy, which is then scheduled last.
                     if (f0 == 0 && em0.isActive() == 0) {
                         SceSleep(300);
+                        R301_WAIT();
                         em2.setEm(ids[0], -1, 0, 1, 1);
                         em2.setGoto(&pPL->pos, 0xB);
                         f0 = 1;
                     }
                     if (f1 == 0 && em1.isActive() == 0) {
                         SceSleep(300);
+                        R301_WAIT();
                         em2.setEm(ids[1], -1, 0, 1, 1);
                         em2.setGoto(&pPL->pos, 0xB);
                         SceSleep(300);
+                        R301_WAIT();
                         em2.setEm(ids[2], -1, 0, 1, 1);
                         em2.setGoto(&pPL->pos, 0xB);
                         f1 = 1;
@@ -509,12 +531,14 @@ static void r301_checkEmReset3()
                     while (SceAtHitCheck(0x13) == 1) {
                         SceSleep(1);
                     }
+                    R301_WAIT();
                     em1.setEm(ids[0], -1, 0, 1, 1);
                     em1.setGoto(&pos, 0xB);
                     SceSleep(30);
                     while (SceAtHitCheck(0x13) == 1) {
                         SceSleep(1);
                     }
+                    R301_WAIT();
                     em2.setEm(ids[1], -1, 0, 1, 1);
                     em2.setGoto(&pos, 0xB);
                     f = 1;
@@ -555,6 +579,9 @@ static void r301_checkEmReset3()
 static void r301_setEmBowgun()
 {
     RsfSet(G_ROOM_ID, 1);
+#ifdef RE4_PSP
+    SceThinOutGanado(4, 1);   // PS2 (st3_0.rel 0xcfc8): four stay for the five that come
+#endif
     {
     cEmWrap em0;
     cEmWrap em1;

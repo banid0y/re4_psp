@@ -144,6 +144,13 @@ void sscrnSetLanguage(SubScreenWork* pSscrn, int language)
 // Replaces the file name part of wk->path.
 void sscrnDataFilename(SubScreenWork* pSscrn, const char* name)
 {
+#if RE4_PSP
+    // PSP port: Ada, HUNK, Krauser and Wesker have a case file of their own on the PS2 (sscrn.rel 0x21980); ss_pzzl.dat
+    // has no model for Krauser's bow or HUNK's TMP and their place in the case stayed empty.
+    if (pG->pl_type >= 2 && !strcmp(name, "ss_pzzl.dat")) {
+        name = "omk_pzzl.dat";
+    }
+#endif
     strcpy(strrchr(pSscrn->filename, '/') + 1, name);
 }
 

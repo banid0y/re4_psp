@@ -43,6 +43,7 @@ CHANGES = [
     ("conv", "em/*,st?/*,etc/core.das,ss/cmn/*,ss/eng/ss_term.dat", "models the PS2 draws from both sides say so (coats, hair, leaves)"),
     ("occl", "*", "occluders for every room, not only r101"),
     ("cliptab", "*", "skinned models in fewer pieces (Leon's jacket 188 -> 35): less GE time"),
+    ("bgm", "*", "the music of Leon, Ada, Krauser and HUNK in The Mercenaries"),
 ]
 LIST = ".converted"                              # OUT/.converted: "version path" for every file conv.py finished, last line wins
 

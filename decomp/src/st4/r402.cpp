@@ -21,6 +21,7 @@
 #include "mercenaries.h"
 #include "snd.h"
 #include "db_log.h"
+#include "rnd.h"
 #include <string.h>
 
 
@@ -28,7 +29,13 @@
 // flags 0x17C), the sliding doors, the two boat events and the treasure cases.
 
 struct R402Work {
+#ifdef RE4_PSP
+#define R402_EM_NUM 0x73   // PS2 has 0x72 (three more slots for the area 0x2000 wave); kept at the end here
+    cEmWrap em[R402_EM_NUM];
+#else
+#define R402_EM_NUM 0x70
     cEmWrap em[0x70];    // 0x000
+#endif
     cSat* sat[2];        // 0x540  the door 02 collision pieces
     cSat* eat[2];        // 0x548
     int c550;            // 0x550  per-wave respawn counts (R402EmSetSubMugen)
@@ -46,6 +53,9 @@ struct R402Work {
     int c580;
     int c584;            // 0x584  frames since event 03-00 (event 03-01 after 150)
     int timer;           // 0x588  em_destroy every 300 frames
+#ifdef RE4_PSP
+    int cNew;            // PS2 only: respawn count of the area 0x2000 wave
+#endif
 };
 
 
@@ -69,6 +79,13 @@ struct R402MercInit {
 };
 
 static void setLadderMotion(int no);
+#ifdef RE4_PSP
+static int R402EmFarDelete(int max);
+static void em_destroy();
+#define R402_N(gc, ps2) (ps2)
+#else
+#define R402_N(gc, ps2) (gc)
+#endif
 static void OpenBoxTreasure(int no);
 static void OpenedBoxTreasure(int no);
 static void R402ExecEvent01Main();
@@ -170,6 +187,9 @@ void R402Main()
         r402_work->timer = 1;
         em_destroy();
     }
+#ifdef RE4_PSP
+    R402EmFarDelete(9);
+#endif
 }
 
 // The ladder motions of the Ada game (her own climb set from the etc archive).
@@ -250,6 +270,39 @@ static void R402ExecEvent01Main()
     }
     pG->Room_flg[0] |= 0x80000000;
     SceAtSetEnable(0xF, 0);
+#ifdef RE4_PSP
+    {
+        // PS2 (st4_0.rel 0x76f0): room for the event's five: of the six placed enemies still alive, the
+        // four farthest from the player are removed.
+        static const u8 slot[6] = {0x27, 0x28, 0x4D, 0x4E, 0x31, 0x32};
+        f32 dist[6];
+        int k, j;
+
+        for (k = 0; k < 6; k++) {
+            dist[k] = 0.0f;
+            if (r402_work->em[slot[k]].isAlive()) {
+                cEm* em = r402_work->em[slot[k]].getPtr();
+                f32 dx = pPL->pos.x - em->pos.x, dy = pPL->pos.y - em->pos.y, dz = pPL->pos.z - em->pos.z;
+
+                dist[k] = dx * dx + dy * dy + dz * dz;
+            }
+        }
+        for (j = 0; j < 4; j++) {
+            int best = -1;
+
+            for (k = 0; k < 6; k++) {
+                if (dist[k] > 0.0f && (best < 0 || dist[k] > dist[best])) {
+                    best = k;
+                }
+            }
+            if (best < 0) {
+                break;
+            }
+            r402_work->em[slot[best]].destroy();
+            dist[best] = 0.0f;
+        }
+    }
+#endif
     pG->Room_flg[0] |= 0x1000;
     R402EmSetSub(0x5A, 0xE4, 1);
     R402EmSetSub(0x5B, 0xE5, 1);
@@ -539,13 +592,70 @@ static void R402ExecEvent03End01()
     SceExit();
 }
 
+#ifdef RE4_PSP
+// PS2 only (st4_0.rel 0x1ff0 EmFarDelete, called every frame by R402Main with max 9): while more than
+// `max` Ganados are alive, the active one farthest from the player is removed. Never the special types
+// (chainsaw, gatling ... : 2, 5, 6, 10, 13, 22, 26), ids 0x4B/0x4E, or the ones flagged 0x10000000.
+static int R402EmFarDelete(int max)
+{
+    int over = SceCountEmAlive(0x10, 0x20) - max;
+    int done = 0;
+
+    if (over <= 0) {
+        return 0;
+    }
+    for (; done < over; done++) {
+        int best = -1;
+        f32 bestD = 0.0f;
+        int i;
+
+        for (i = 0; i < R402_EM_NUM; i++) {
+            cEmWrap* w = &r402_work->em[i];
+            cEm* em;
+            u8 t;
+            f32 dx, dy, dz, d;
+
+            if (w->isActive() != 1) {
+                continue;
+            }
+            em = w->getPtr();
+            t = em->type;
+            if (t == 22 || t == 2 || t == 5 || t == 6 || t == 10 || t == 13 || t == 26) {
+                continue;
+            }
+            if (em->id == 0x4B || em->id == 0x4E || (em->flag & 0x10000000)) {
+                continue;
+            }
+            dx = em->pos.x - pPL->pos.x;
+            dy = em->pos.y - pPL->pos.y;
+            dz = em->pos.z - pPL->pos.z;
+            d = dx * dx + dy * dy + dz * dz;
+            if (d > 3000.0f && d > bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        if (best < 0) {
+            break;
+        }
+        r402_work->em[best].destroy();
+    }
+    return done;
+}
+#endif
+
 // Every 300 frames: the alive but inactive (out of range) enemies are removed.
 static void em_destroy()
 {
     int i;
 
-    for (i = 0; i < 0x70; i++) {
+    for (i = 0; i < R402_EM_NUM; i++) {
+#ifdef RE4_PSP
+        // PS2 (st4_0.rel 0x86c8): only the ones that may be reset (off screen and idle)
+        if (r402_work->em[i].isAlive() == 1 && r402_work->em[i].isActive() == 0 && r402_work->em[i].ckResetEnable()) {
+#else
         if (r402_work->em[i].isAlive() == 1 && r402_work->em[i].isActive() == 0) {
+#endif
             r402_work->em[i].destroy();
         }
     }
@@ -575,10 +685,16 @@ void R402EmSetSub(int no, int list, int findPl)
         r402_work->em[no].setPtr(em, 1);
         r402_work->em[no].setFlag(1);
         if (findPl == 1) {
-            r402_work->em[no].setGoto(&pPL->pos, 0xC);
+            r402_work->em[no].setGoto(&pPL->pos, R402_N(0xC, 0xF));
         } else {
             r402_work->em[no].setFindPL();
         }
+#ifdef RE4_PSP
+        // PS2 (st4_0.rel 0x88cc): a random look for every slot but the six placed ones
+        if (no != 0x27 && no != 0x28 && no != 0x31 && no != 0x32 && no != 0x4D && no != 0x4E) {
+            r402_work->em[no].setCharacter(((u32) Rnd() / 10) & 1 ? 6 : 0);
+        }
+#endif
     }
 }
 
@@ -602,11 +718,14 @@ static void R402EmSetMain()
     r402_work->c578 = 0;
     r402_work->c57C = 0;
     r402_work->c580 = 0;
+#ifdef RE4_PSP
+    r402_work->cNew = 0;
+#endif
     SceSleep(1);
     for (;;) {
         n = R402CalcActiveEmWarp();
         SceDebugDisp("LiveNum:[%d]", n);
-        if (n <= 8) {
+        if (n <= R402_N(8, 7)) {
             if (!(pG->Room_flg[1] & 0x20000)) {
                 if (r402_work->em[0x27].isActive() == 0 && r402_work->em[0x28].isActive() == 0) {
                     pG->Room_flg[1] |= 0x20000;
@@ -616,14 +735,14 @@ static void R402EmSetMain()
                 Vec p0 = {11320.0f, 12295.0f, -46200.0f};
                 Vec p1 = {9240.0f, 12295.0f, -46200.0f};
                 if (R402EmSetSubMugen(0x31, 0xAB, &r402_work->c578, 5, 1)) {
-                    r402_work->em[0x31].setGoto(&p0, 0xC);
+                    r402_work->em[0x31].setGoto(&p0, R402_N(0xC, 0xF));
                 }
                 if (R402EmSetSubMugen(0x32, 0xAC, &r402_work->c578, 5, 1)) {
-                    r402_work->em[0x32].setGoto(&p1, 0xC);
+                    r402_work->em[0x32].setGoto(&p1, R402_N(0xC, 0xF));
                 }
             }
         }
-        if ((pG->Room_flg[2] & 0x100000) && n <= 6) {
+        if ((pG->Room_flg[2] & 0x100000) && n <= R402_N(6, 5)) {
             if (!(pG->Room_flg[0] & 0x80)) {
                 pG->Room_flg[0] |= 0x80;
                 R402EmSetSub(0x6A, 0xFA, 1);
@@ -640,7 +759,7 @@ static void R402EmSetMain()
                 R402EmSetSub(0x6F, 0xF9, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x80000) && n <= 6) {
+        if ((pG->Room_flg[2] & 0x80000) && n <= R402_N(6, 5)) {
             if (!(pG->Room_flg[0] & 8)) {
                 pG->Room_flg[0] |= 8;
                 R402EmSetSub(0x1A, 0x93, 0);
@@ -694,7 +813,7 @@ static void R402EmSetMain()
             R402EmSetSubMugen(0xD, 0x82, &r402_work->c568, 20, 1);
             R402EmSetSubMugen(0xE, 0x83, &r402_work->c568, 20, 1);
         }
-        if ((pG->Room_flg[2] & 0x80000000) && n <= 8) {
+        if ((pG->Room_flg[2] & 0x80000000) && n <= R402_N(8, 7)) {
             if (!(pG->Room_flg[0] & 0x800000)) {
                 pG->Room_flg[0] |= 0x800000;
                 R402EmSetSub(0x4D, 0xD5, 0);
@@ -702,7 +821,7 @@ static void R402EmSetMain()
             }
         }
         u32 at = pG->Room_flg[2];   // a user variable stops thread_jumps from folding this test into the previous one
-        if ((at & 0x80000000) && n <= 7) {
+        if ((at & 0x80000000) && n <= R402_N(7, 6)) {
             if (!(pG->Room_flg[0] & 0x4000000)) {
                 pG->Room_flg[0] |= 0x4000000;
                 R402EmSetSub(0x4B, 0xD2, 1);
@@ -722,8 +841,10 @@ static void R402EmSetMain()
         if ((pG->Room_flg[2] & 0x40000000) && n <= 7) {
             if (!(pG->Room_flg[0] & 0x400000)) {
                 pG->Room_flg[0] |= 0x400000;
+#ifndef RE4_PSP   // PS2 sets only the third one
                 R402EmSetSub(0x43, 0xC8, 0);
                 R402EmSetSub(0x44, 0xC9, 0);
+#endif
                 R402EmSetSub(0x45, 0xCA, 1);
             } else if (!(pG->Room_flg[0] & 0x200000)) {
                 pG->Room_flg[0] |= 0x200000;
@@ -735,14 +856,14 @@ static void R402EmSetMain()
                 R402EmSetSubMugen(0x62, 0xEE, &r402_work->c558, 18, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x2000000) && n <= 8) {
+        if ((pG->Room_flg[2] & 0x2000000) && n <= R402_N(8, 7)) {
             if (!(pG->Room_flg[0] & 0x80000)) {
                 pG->Room_flg[0] |= 0x80000;
                 R402EmSetSub(0x51, 0xDA, 1);
                 R402EmSetSub(0x52, 0xDB, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x20000000) && n <= 6) {
+        if ((pG->Room_flg[2] & 0x20000000) && n <= R402_N(6, 5)) {
             if (!(pG->Room_flg[0] & 0x40000)) {
                 pG->Room_flg[0] |= 0x40000;
                 R402EmSetSub(0x4F, 0xD8, 1);
@@ -755,7 +876,7 @@ static void R402EmSetMain()
                 R402EmSetSubMugen(0x14, 0x8B, &r402_work->c55C, 25, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x800000) && n <= 8) {
+        if ((pG->Room_flg[2] & 0x800000) && n <= R402_N(8, 7)) {
             if (!(pG->Room_flg[0] & 0x8000)) {
                 cEmDoor* door;
 
@@ -767,12 +888,12 @@ static void R402EmSetMain()
                 }
             }
         }
-        if ((pG->Room_flg[2] & 0x10000000) && n <= 8) {
+        if ((pG->Room_flg[2] & 0x10000000) && n <= R402_N(8, 7)) {
             SceDebugDisp("DeadCount:[%d]", r402_work->c560);
             R402EmSetSubMugen(0x58, 0xE1, &r402_work->c560, 10, 1);
             R402EmSetSubMugen(0x59, 0xE2, &r402_work->c560, 10, 1);
         }
-        if ((pG->Room_flg[2] & 0x8000000) && n <= 5) {
+        if ((pG->Room_flg[2] & 0x8000000) && n <= R402_N(5, 4)) {
             SceDebugDisp("DeadCount:[%d]", r402_work->c550);
             R402EmSetSubMugen(0x33, 0xAD, &r402_work->c550, 45, 1);
             R402EmSetSubMugen(0x34, 0xAE, &r402_work->c550, 45, 0);
@@ -780,14 +901,14 @@ static void R402EmSetMain()
             R402EmSetSubMugen(0x36, 0xB0, &r402_work->c550, 45, 1);
             R402EmSetSubMugen(0x37, 0xB1, &r402_work->c550, 45, 1);
         }
-        if ((pG->Room_flg[2] & 0x8000) && n <= 9) {
+        if ((pG->Room_flg[2] & 0x8000) && n <= R402_N(9, 8)) {
             if (!(pG->Room_flg[1] & 0x10000) && MercSysWk.kill > 24) {
                 pG->Room_flg[1] |= 0x10000;
                 R402EmSetSub(0x38, 0xB3, 1);
             }
         }
         if (pG->Room_flg[2] & 0x4000000) {
-            if (n <= 6) {
+            if (n <= R402_N(6, 8)) {
                 if (!(pG->Room_flg[0] & 0x200)) {
                     if (MercSysWk.kill > 19) {
                         if (r402_work->em[0x38].isActive() != 1 || !(pG->Room_flg[1] & 0x10000)) {
@@ -806,7 +927,7 @@ static void R402EmSetMain()
                     }
                 }
             }
-            if (n <= 6) {
+            if (n <= R402_N(6, 5)) {
                 SceDebugDisp("DeadCount:[%d]", r402_work->c574);
                 R402EmSetSubMugen(0, 0x78, &r402_work->c574, 30, 1);
                 R402EmSetSubMugen(1, 0x79, &r402_work->c574, 30, 1);
@@ -814,7 +935,15 @@ static void R402EmSetMain()
                 R402EmSetSubMugen(3, 0x7B, &r402_work->c574, 30, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x20000) && n <= 6) {
+#ifdef RE4_PSP
+        // PS2 only (st4_0.rel 0x8d3c)
+        if ((pG->Room_flg[2] & 0x2000) && n <= 6) {
+            R402EmSetSubMugen(0x70, 0xE3, &r402_work->cNew, 15, 1);
+            R402EmSetSubMugen(0x71, 0xE7, &r402_work->cNew, 15, 1);
+            R402EmSetSubMugen(0x72, 0xEB, &r402_work->cNew, 15, 1);
+        }
+#endif
+        if ((pG->Room_flg[2] & 0x20000) && n <= R402_N(6, 5)) {
             if (!(pG->Room_flg[0] & 0x40000000)) {
                 SceDebugDisp("DeadCount:[%d]", r402_work->c56C);
                 R402EmSetSubMugen(4, 0xB7, &r402_work->c56C, 20, 1);
@@ -829,7 +958,7 @@ static void R402EmSetMain()
                 R402EmSetSubMugen(0xB, 0x7F, &r402_work->c570, 25, 1);
             }
         }
-        if ((pG->Room_flg[2] & 0x10000) && n <= 7) {
+        if ((pG->Room_flg[2] & 0x10000) && n <= R402_N(7, 6)) {
             SceDebugDisp("DeadCount:[%d]", r402_work->c57C);
             R402EmSetSubMugen(0x5D, 0xE8, &r402_work->c57C, 15, 1);
             R402EmSetSubMugen(0x5E, 0xE9, &r402_work->c57C, 15, 1);
@@ -851,7 +980,7 @@ int R402CalcActiveEmWarp()
     int n = 0;
     int i;
 
-    for (i = 0; i < 0x70; i++) {
+    for (i = 0; i < R402_EM_NUM; i++) {
         if (r402_work->em[i].isActive() == 1) {
             n++;
         }

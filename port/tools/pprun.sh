@@ -14,7 +14,7 @@ for x in "$@"; do echo "${x#*=}" > "$G/${x%%=*}"; done
 sed -i '' 's/^GameVolume = .*/GameVolume = 0/' ~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini
 : > "$L"; /Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL --loglevel=4 --windowed --log="$L" "$G/EBOOT.PBP" >/dev/null 2>&1 & P=$!
 for i in $(seq "$MAX"); do grep -aq 'exit (test script)' "$L" && break; kill -0 $P 2>/dev/null || break; sleep 1; done
-sleep 0.5; kill $P 2>/dev/null; wait $P 2>/dev/null
+sleep 0.5; kill $P 2>/dev/null; (sleep 4; kill -9 $P 2>/dev/null) & wait $P 2>/dev/null     # a frozen game leaves PPSSPP deaf to the first signal
 sed 's/.*stdout: //' "$L" > "$K/$T.txt"; echo "$T: $i s of $MAX" | tee -a "$K/$T.txt"
 rm -rf "$K/shots_$T"; mkdir -p "$K/shots_$T"; find "$G" -maxdepth 1 -name 'shot_*' -exec mv {} "$K/shots_$T/" \;
 [ -z "$SAVE_OUT" ] || cp "$G/save.bin" "$SAVE_OUT"
