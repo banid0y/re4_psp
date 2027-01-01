@@ -113,7 +113,7 @@ Ganados 29.6 (2 %), r103 29.8 (1 %), r107 29.9 (0.5 %), r208 with enemies 29.0 (
   after them. Then the Media Engine goes back to our worker. Likely cause fixed 2026-12-24 (`kcall`, see devlog); test on a PSP open.
 - Room code only the PS2 has (`port/tools/ps2calls.py --theirs`): r102 / r112 done. To check: r203 (door 5 locked behind Leon), r111, r113 (more
   enemies), r329, r400, r40a (`setDoor`), r20b, r119, r11e.
-- Separate Ways: the rooms load, the story code is missing.
+- Separate Ways: included since 2027-01-01 (this fork), checked room by room in PPSSPP, not played from start to end. About 3 MB of memory stay free on a PSP Go.
 - Freeze of the PSP while it changes rooms (about 1 in 50 room changes; r40c to r40d froze twice on 2026-12-20). Cause found: the
   loading task was paused at vblank while it wrote a log line and held the log's lock, the main thread then waited for that lock and
   never resumed the task. Fixed in the code (`glue_defer_suspend_begin`), 40 of 40 room changes

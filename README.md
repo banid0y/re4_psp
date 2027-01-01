@@ -6,6 +6,21 @@ own PlayStation 2 disc. It is not an emulator. **No game data is included**, nei
 **State:** alpha. The rooms load and can be walked through on a real PSP-2000, most at 27 to 30 fps. Movies, music, sound, menus and
 saving work. **The game has not been played from start to end**, so expect places where it stops. See [Known problems](#known-problems).
 
+## This fork
+
+A fork of [bruder-grimm/re4_psp](https://github.com/bruder-grimm/re4_psp). Everything above and below still applies; it adds:
+
+- **Separate Ways**, the PS2's extra campaign: its rooms, enemies, boss, weapons, merchant, movies, music and Ada's Report. On the
+  title screen: Extras, Separate Ways. All extra modes are open from the start.
+- **The Mercenaries:** each character's own music, the PS2's enemy limits, a random start point, inventory models for Ada, HUNK,
+  Krauser and Wesker. Krauser's arm is on d-pad up.
+- **A test menu** on the console: hold SELECT and press START while you play. See [Test menu](#test-menu).
+- **Fixes:** leaving with HOME no longer powers off a PSP Go, Ashley's motions after an armor grabs Leon, the intro camera of the
+  Mercenaries stage r402, a black inventory with Ashley.
+
+Tested on a PSP Go (6.61, ARK-4) and in PPSSPP. Separate Ways has been checked room by room, **not played from start to end**. It
+leaves about 3 MB of memory free on the PSP: turn plugins off.
+
 ## What you need
 
 - **A PSP-2000, PSP-3000 or PSP Go** with custom firmware (tested: PSP-2000 with ARK-4). A PSP-1000 has too little memory.
@@ -109,14 +124,28 @@ extras are not converted. Tested with the USA game in Dolphin and with saves of 
 | L / R | knife / aim |
 | SELECT / START | map / options |
 | hold SELECT, press Circle | screenshot |
+| hold SELECT, press START | test menu |
 
 Options, Screen Adjust, Sharpness: 0 is the soft picture, 10 the sharp one (5 at first).
+
+## Test menu
+
+Hold SELECT and press START while you play. Triangle goes through three pages, Circle closes.
+
+- **Rooms:** every room with an entry point. Cross starts a fresh game in that room, L and R change the area, left and right move ten
+  rooms. A line `101 Some name` in a file `rooms.txt` in `PSP/GAME/RE4PSP` gives room r101 a name of your own.
+- **Options:** fewer enemies in The Mercenaries, character shadows, specular, scenery lights (these four are kept in `options.txt`), the
+  FPS counter, and switches for tests.
+- **Items:** money, maximum health, the size of the attache case, and weapons, ammunition, grenades and herbs. Only weapons the current
+  character has files for are offered.
+
+A jump skips the story, so a save made after one can be in a state the game never reaches. Keep your real saves in other slots.
 
 ## Known problems
 
 All of them: [docs/bugs.md](docs/bugs.md). The ones you will notice:
 
-- **Progress:** save often, in more than one slot. Separate Ways is not included; the other extra modes are hardly tested.
+- **Progress:** save often, in more than one slot. Separate Ways has not been played from start to end; the other extra modes are hardly tested.
 - **Freezes:** rare. Hold the power switch up for ten seconds and start again from your last save.
 - **Speed:** below 30 fps in the heaviest rooms: castle hall with the water (r208) 25 to 29, tower (r227) about 28, island r31c 24 to
   30, lake merchant's cave 20 to 23.
