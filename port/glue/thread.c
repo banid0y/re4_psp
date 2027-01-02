@@ -828,6 +828,47 @@ void glue_thread_dump(void)
     glue_lock_dump();
     glue_ge_hang_dump();
     glue_log_flush();
+    { /* where each game thread is: the return addresses on its stack, deepest first (a new thread's stack is filled
+       * with 0xFF; stale ones of earlier calls can be among them). Offsets are from _ftext, as in the ELF. */
+        extern char _ftext[];
+        extern void _fini(void);
+        u32 lo = (u32)_ftext, hi = (u32)_fini;
+        glue_log("hang: image _ftext %p, glue_thread_dump %p\n", (void *)lo, (void *)glue_thread_dump);
+        for (int i = 0; i < MAXT; i++) {
+            GThread *g = &threads[i];
+            SceKernelThreadInfo ti;
+            ti.size = sizeof ti;
+            if (!g->used || g->uid <= 0 || sceKernelReferThreadStatus(g->uid, &ti) < 0 || !ti.stack ||
+                ti.stackSize < 64) {
+                continue;
+            }
+            /* from the top of the stack down: the outermost calls first; those are live. Past the thread's stack
+             * pointer (not known here) the rest are left-overs of earlier calls. */
+            u32 *base = (u32 *)ti.stack, *w = (u32 *)((u8 *)ti.stack + ti.stackSize) - 1;
+            char line[520];
+            int n = 0, found = 0;
+            line[0] = 0;
+            for (; w >= base && found < 44; w--) {
+                u32 v = *w;
+                if (v < lo + 8 || v >= hi || (v & 3)) {
+                    continue;
+                }
+                u32 op = *(u32 *)(v - 8); /* the call before the return address: jal, or jalr */
+                if ((op >> 26) != 3 && !((op >> 26) == 0 && (op & 0x3F) == 9)) {
+                    continue;
+                }
+                n += snprintf(line + n, sizeof line - n, " %x", (unsigned)(v - lo));
+                found++;
+            }
+            glue_log("hang: stack %d uid %08x status %x, %d deep at most:%s\n", i, g->uid, ti.status,
+                     (int)((u8 *)ti.stack + ti.stackSize - (u8 *)(w + 1)), line);
+        }
+        glue_log_flush();
+    }
+    {
+        void glue_samp_hang(void);
+        glue_samp_hang();
+    }
 }
 
 /* datactrl.cpp busy waits (load / ARAM transfer done): on the GameCube an interrupt preempts the loop; here a spinning

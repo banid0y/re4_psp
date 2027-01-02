@@ -381,6 +381,33 @@ extern "C" void re4_test_counts(unsigned *out)
     out[1] = pG->peseta;
 }
 // "<read no> AIM" in input.txt (test, G3.4): turn the player to the nearest live enemy and log it (id, distance, hp)
+#include "sce_at.h"
+#include "math_sub_decl.h"
+// "HEAD" of the input script: what em10PlHeadLost does to the player's model (test)
+extern "C" void re4_test_head()
+{
+    if (pPL == 0) {
+        return;
+    }
+    PlArc *arc = pG->pPlayer;
+    glue_log("test: setHead(0), archive 0xB at %x, 0xC at %x\n", (unsigned) arc->ofs[0xB], (unsigned) arc->ofs[0xC]);
+    pPL->setHead(0);
+    {   // and the ladder search of the enemies, over this room's areas (the r508 freeze of 2027-01-01)
+        SCE_AT_DATA *w = sceAtSetOtStart();
+        while ((w = sceAtGetOtAddr(w)) != 0) {
+            if (w->id & 0x10) {
+                glue_log("test: area type %02x on %d, as a ladder: angle %g (%08x)\n", w->id, (int) w->be_flg,
+                         (double) w->ladder.ang_y, *(unsigned *) &w->ladder.ang_y);
+            }
+        }
+        Vec pos;
+        f32 ang = 0;
+        u8 h = 0;
+        int r = SceAtSearchLadder(pPL, &pos, &ang, &h);
+        glue_log("test: SceAtSearchLadder = %d, LIMIT_ANGLE(1e30) = %g\n", r, (double) LIMIT_ANGLE(1e30f));
+    }
+}
+
 extern "C" void re4_test_aim()
 {
     if (pPL == 0) {

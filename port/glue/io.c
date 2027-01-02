@@ -128,6 +128,7 @@ void re4_test_aim(void);
 void re4_test_shop(unsigned money);
 void re4_test_pose(unsigned read_no);
 void re4_test_goitem(void);
+void re4_test_head(void);
 void re4_test_arm(unsigned item, unsigned part);
 static PadEvt pad_evt[512];
 static int npad_evt = -1;
@@ -239,6 +240,14 @@ static void pad_script_load(void)
             e->room = money;
             continue;
         }
+        /* "<read no> HEAD": the player's head comes off, as the chainsaw kill does it (test) */
+        if (sscanf(line, "%u %63s", &at, btn) == 2 && !strcmp(btn, "HEAD")) {
+            PadEvt *e = &pad_evt[npad_evt++];
+            e->at = at;
+            e->hold = 1;
+            e->b = 0x50000000u;
+            continue;
+        }
         /* "<read no> GOITEM": stand on the last dropped item (test) */
         if (sscanf(line, "%u %63s", &at, btn) == 2 && !strcmp(btn, "GOITEM")) {
             PadEvt *e = &pad_evt[npad_evt++];
@@ -330,6 +339,17 @@ int glue_debug_menu_combo(void)
 
 u32 PADRead(PADStatus *st)
 {
+    { /* test: hangtest.txt = the pad read to spin at forever, for the hang watchdog's report */
+        static int hang_at = -1, reads;
+        if (hang_at == -1) {
+            char v[16];
+            hang_at = glue_switch_text("hangtest.txt", v, sizeof v) ? atoi(v) : 0;
+        }
+        if (hang_at > 0 && ++reads == hang_at) {
+            for (volatile u32 spin = 0;; spin++) {
+            }
+        }
+    }
     SceCtrlData d;
     sceCtrlPeekBufferPositive(&d, 1);
     /* What happened between two reads (one per game frame, 33-50 ms): a tap that is already over still counts as
@@ -386,6 +406,10 @@ u32 PADRead(PADStatus *st)
                 if (pad_reads == pad_evt[k].at) {
                     glue_shot_req = pad_reads;
                     re4_test_pose(pad_reads);
+                }
+            } else if (pad_evt[k].b == 0x50000000u) {
+                if (pad_reads == pad_evt[k].at) {
+                    re4_test_head();
                 }
             } else if (pad_evt[k].b == 0x10000000u) {
                 if (pad_reads == pad_evt[k].at) {

@@ -2775,9 +2775,17 @@ int SceAtSearchLadder(cModel* pEm, Vec* pos, f32* ladder_ang, u8* ladder_height)
         if (bitOff(w->be_flg)) {
             continue;
         }
+#ifdef RE4_PSP   // PS2 (26B3E4): the ladder type alone. With the bit test the other areas of type 0x11 and up were read as
+                 // ladders; one of r508 (Separate Ways, past the cable car) has a huge number where the angle is,
+                 // and the angle wrap never ended: the game froze as soon as a villager looked for a ladder (2027-01-01)
+        if (w->id != 0x10) {
+            continue;
+        }
+#else
         if (!(w->id & 0x10)) {
             continue;
         }
+#endif
         l = &w->ladder;
         if (sceAtCheckLadderUp(l, pEm) != 1) {
             continue;

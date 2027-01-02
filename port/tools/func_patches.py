@@ -106,6 +106,7 @@ void DLL_Link(OSModuleHeader* pModule, void* pBss)
     // PSP port: retain ordinary reduction but bound exceptional/huge inputs.
     if (!__builtin_isfinite(x)) return 0.0f;
     if (x > 1000.0f || x < -1000.0f) x = __builtin_fmodf(x, PI2);
+    if (!(x < 1000.0f && x > -1000.0f)) return 0.0f;   // this fmodf leaves a number past 2^63 as it is: the loops below would never end (r508, 2027-01-01)
     const f32 min = -PI, max = PI, step = PI2;
     if (x >= max) {
         do {

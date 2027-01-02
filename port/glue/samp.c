@@ -57,3 +57,40 @@ void glue_samp_poll(int start)
     }
     active = 1;
 }
+
+/* the hang watchdog (thread.c glue_thread_dump): 10 s of PCs to hang_N.bin, so the loop the game is stuck in can be
+ * named (samp.py, as for samp_N.bin). Called on the vblank thread, which has nothing else to do in a hang. */
+void glue_samp_hang(void)
+{
+    static int hangs;
+    char path[160];
+    SampRequest *arg = &request;
+    int st = 0;
+    if (active || hangs >= 3) {
+        return;
+    }
+    hangs++;
+    snprintf(path, sizeof path, "%ssamp.prx", glue_root);
+    snprintf(request.path, sizeof request.path, "%shang_%d.bin", glue_root, hangs);
+    request.done = 0;
+    request.result = -1;
+    SceUID m = sceKernelLoadModule(path, 0, 0);
+    int r = m < 0 ? m : sceKernelStartModule(m, sizeof arg, &arg, &st, 0);
+    glue_log("samp: hang %d room r%03x module %08x start %08x ref glue_samp_poll %p thread %08x\n", hangs,
+             pG ? *(unsigned short *)(pG + 0x4F9C) : 0u, (unsigned)m, (unsigned)r, (void *)glue_samp_poll,
+             (unsigned)sceKernelGetThreadId());
+    glue_log_flush();
+    if (r < 0 || st) {
+        if (m >= 0) {
+            sceKernelUnloadModule(m);
+        }
+        return;
+    }
+    for (int i = 0; i < 300 && !request.done; i++) {
+        sceKernelDelayThread(50 * 1000);
+    }
+    sceKernelStopModule(m, 0, 0, &st, 0);
+    sceKernelUnloadModule(m);
+    glue_log("samp: hang %d done, %d bytes\n", hangs, request.result);
+    glue_log_flush();
+}

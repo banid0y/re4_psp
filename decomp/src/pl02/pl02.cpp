@@ -130,6 +130,63 @@ void PlClothMoveAda3(cModel* pl, CLOTH_INFO* ribbon, CLOTH_INFO* dress, CLOTH_IN
 }
 
 #ifdef RE4_PSP
+// Separate Ways (costume 3): the ribbon of her choker, 12 links in one chain. The PS2 has it in the main program
+// (PlClothSetAda4 2498D0 -> 24A850, PlClothMoveAda4 2498F0 -> 24A940); the tables are the ones at 326A30..326C0F
+// there. It uses the `dress` work, as the PS2 does.
+static u8 adaRibbon4P[12] = {78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89};
+static u8 adaRibbon4Up[12] = {0xFF, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88};
+static u8 adaRibbon4Dp[12] = {79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 0xFF};
+static f32 adaRibbon4Max[12] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+static f32 adaRibbon4WindS[12] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+static f32 adaRibbon4WindR[12] = {0.0f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+static CLOTH_AT_SET adaRibbon4At[6] = {
+    {0x0000, 3, 4, 0.8f, 100.0f, {0.0f, 0.0f, 50.0f}, {0.0f, 0.0f, 20.0f}},
+    {0x0000, 3, 2, 0.55f, 140.0f, {0.0f, 0.0f, 20.0f}, {0.0f, 0.0f, 0.0f}},
+    {0x0000, 3, 2, 0.3f, 130.0f, {0.0f, 0.0f, 15.0f}, {0.0f, 0.0f, 15.0f}},
+    {0x0000, 2, 1, 0.8f, 120.0f, {0.0f, 0.0f, 15.0f}, {0.0f, 0.0f, 15.0f}},
+    {0x0000, 6, 5, 0.6f, 100.0f, {0.0f, -30.0f, 20.0f}, {0.0f, 0.0f, 0.0f}},
+    {0x0000, 12, 11, 0.6f, 100.0f, {0.0f, -30.0f, 20.0f}, {0.0f, 0.0f, 0.0f}},
+};
+
+void PlClothSetAda4(cModel* pl, CLOTH_INFO* ribbon, CLOTH_INFO* dress, CLOTH_INFO* hair, int evt)
+{
+    CLOTH_INFO* c = dress;
+
+    c->Num = 12;
+    c->pCloth = adaRibbon4P;
+    c->pLeft = 0;
+    c->pRight = 0;
+    c->pUpLeft = 0;
+    c->pUpRight = 0;
+    c->pParent = adaRibbon4Up;
+    c->pChild = adaRibbon4Dp;
+    c->pGravity = 0;
+    c->pRate = 0;
+    c->pMax = adaRibbon4Max;
+    c->pWindSin = adaRibbon4WindS;
+    c->pWindRate = adaRibbon4WindR;
+    c->pAtset = adaRibbon4At;
+    c->At_num = 6;
+    c->Gravity = 10.0f;
+    c->Rate = 0.6f;
+    c->Bundle_num = 0;
+    c->WindSin = 0.0f;
+    c->Stretchy = 1.0f;
+    c->Move_rate = 0.5f;
+    c->pPtbl = 0;
+    c->pEm_at = 0;
+    c->Flag = 0x200;
+    PenClothSet(pl, c, 100.0f);
+}
+
+void PlClothMoveAda4(cModel* pl, CLOTH_INFO* ribbon, CLOTH_INFO* dress, CLOTH_INFO* hair)
+{
+    PenClothMove3(pl, dress);
+    pl->be_flag &= ~0x00E00000;
+}
+#endif
+
+#ifdef RE4_PSP
 // Separate Ways (PS2 cPlAda ctor): the grapple gun's model and motions (game/st5_ps2.cpp, SceAdaHookShot).
 void WireSetMod(u32 bin, u32 tpl);
 void WireSetMot(int id, u32 m0, u32 m1, u32 m2, u32 m3, u32 m4, u32 m5, u32 m6, u32 m7);
@@ -246,6 +303,7 @@ void cPlAda::setModel()
     info->be_flag |= 0x40;
     addModel(info);
 #ifdef RE4_PSP
+    Body->m_pHair = info;   // pl02.rel 8E0: setHead takes it away with the head
     // the PS2 body has one more part, her knife (pl02.rel 0x8e4), kept in Body->m_pKnife (0x918) so that setKnife
     // shows it only while she uses it. Without the pointer it stayed in her hand beside the pistol (2026-12-31).
     info = ModInfoMgr.create(PL_ARC(0xE), PL_ARC(5));
@@ -409,8 +467,21 @@ void cPlAda::setHead(int no)
     if (Body->m_pHead == 0) {
         return;
     }
+#ifdef RE4_PSP   // pl02.rel D44: the PS2 body's face and hair are models of their own; without this a chainsaw
+                 // took only a piece of the head (2027-01-01)
+    if (Body->m_pFace) {
+        deleteModelInfo(Body->m_pFace);
+        Body->m_pFace = 0;
+    }
+#endif
     deleteModelInfo(Body->m_pHead);
     Body->m_pHead = 0;
+#ifdef RE4_PSP
+    if (Body->m_pHair) {
+        deleteModelInfo(Body->m_pHair);
+        Body->m_pHair = 0;
+    }
+#endif
     info = ModInfoMgr.create(PL_ARC_PTR(pG->pPlayer, 0xB), PL_ARC_PTR(pG->pPlayer, 7));
     if (info) {
         addModel(info);
@@ -436,6 +507,12 @@ void cPlAda::setHead(void* bin, void* tpl)
 // Cloth set-up by costume (cPlayer::startUp): costume 2 the hair + holster chains, costume 1 none.
 void cPlAda::initCloth()
 {
+#ifdef RE4_PSP   // pl02.rel E48
+    if (pG->pl_costume == 3) {
+        PlClothSetAda4(this, &adaRibbon, &adaDress, &adaHair, 0);
+        return;
+    }
+#endif
     if (pG->pl_costume != 1) {
         PlClothSetAda2(this, &adaRibbon, &adaDress, &adaHair, 0);
     } else {
@@ -446,6 +523,12 @@ void cPlAda::initCloth()
 // Per-frame cloth update by costume (cPlayer::move).
 void cPlAda::moveCloth()
 {
+#ifdef RE4_PSP   // pl02.rel EE8
+    if (pG->pl_costume == 3) {
+        PlClothMoveAda4(this, &adaRibbon, &adaDress, &adaHair);
+        return;
+    }
+#endif
     if (pG->pl_costume != 1) {
         PlClothMoveAda2(this, &adaRibbon, &adaDress, &adaHair);
     } else {
