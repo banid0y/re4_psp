@@ -14,7 +14,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: pspdev/pspdev:latest
+    # a fixed toolchain: v20270101 (`latest` since 2027-01-01) does not link, its libgu has no gu_list / gu_object_stack_depth
+    container: pspdev/pspdev:v20261203
     steps:
       - name: Tools
         run: apk add --no-cache bash git make python3 py3-numpy py3-scipy zip
