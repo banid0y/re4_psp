@@ -23,10 +23,14 @@ jobs:
         shell: bash
         run: |
           set -eo pipefail
-          python3 port/tools/build.py -j "$(nproc)"
-          python3 port/tools/link.py
-          make -C port/devtest/edram4
-          make -C port/devtest/mefw
+          # on a failure the error lines become annotations of the run, readable without the log
+          trap 'grep -a -i -B2 -A6 "error\|undefined\|Traceback" /tmp/build.log | tail -40 | while IFS= read -r l; do echo "::error::$l"; done; tail -8 /tmp/build.log | while IFS= read -r l; do echo "::error::(end) $l"; done' ERR
+          {
+            python3 port/tools/build.py -j "$(nproc)"
+            python3 port/tools/link.py
+            make -C port/devtest/edram4
+            make -C port/devtest/mefw
+          } 2>&1 | tee /tmp/build.log
           cp port/devtest/edram4/edram4.prx port/devtest/mefw/mefw.prx build/
       - name: Package
         id: pkg
