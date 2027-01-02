@@ -26904,6 +26904,27 @@ int em10FindLostCk(cEm10* em)
     }
     return 0;
 }
+#ifdef RE4_PSP
+// The texture of the player's loose head, as the PS2 picks it (em10.rel 494EC, main program 116E58): Ada's is entry
+// 0xD of her archive, Leon's in the PS2's second special costume entry 0x89, the others entry 7. With entry 7 Ada's
+// head was not seen at all (2027-01-02).
+static inline void* plHeadTpl()
+{
+    PlArc* arc = pG->pPlayer;
+
+    if (pG->pl_type == 2 && arc->ofs[0xD] != 0) {
+        return PL_ARC_PTR(arc, 0xD);
+    }
+    if (pG->pl_type == 0 && pG->game_costume == 2 && arc->ofs[0x89] != 0) {
+        return PL_ARC_PTR(arc, 0x89);
+    }
+    return PL_ARC_PTR(arc, 7);
+}
+#define PL_HEAD_TPL plHeadTpl()
+#else
+#define PL_HEAD_TPL PL_ARC_PTR(pG->pPlayer, 7)
+#endif
+
 // The player's head comes off (chainsaw / claw kills): in the overseas versions hides his head model
 // (setHead 0) and spawns it as a cObj01 flying off the neck part 3 with the blood effect; the Japanese
 // version (pSys->eff_country 0) only plays the blood effect and death SE.
@@ -26938,7 +26959,7 @@ void em10PlHeadLost()
     ofs.z = -25.0f;
     PSMTXMultVec(p->mat, &v, &v);
     PSMTXMultVecSR(pPL->mat, &ofs, &ofs);
-    o = SetObj01(PL_ARC_PTR(pG->pPlayer, 0xC), PL_ARC_PTR(pG->pPlayer, 7), &v, &pPL->ang, &ofs, 10.0f, 150.0f, 1000,
+    o = SetObj01(PL_ARC_PTR(pG->pPlayer, 0xC), PL_HEAD_TPL, &v, &pPL->ang, &ofs, 10.0f, 150.0f, 1000,
                  0x11);
     if (o) {
         o->LightInfo.EnableMask = 1;

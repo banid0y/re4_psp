@@ -231,15 +231,34 @@ static const GiveItem s_give[] = {
     {0x2F, 1, "Semi-auto Rifle"}, {0x30, 1, "TMP"}, {0x29, 1, "Broken Butterfly"}, {0x2A, 1, "Killer7"},
     {0x37, 1, "Handcannon"}, {0x34, 1, "Chicago Typewriter"}, {0x36, 1, "Mine Thrower"},
     {0x35, 1, "Rocket Launcher"}, {0x6D, 1, "Infinite Launcher"},
+    {0x10, 1, "Bowgun"},   // Ada, Separate Ways
     {0x04, 0, "Ammo: Handgun"}, {0x18, 0, "Ammo: Shotgun"}, {0x07, 0, "Ammo: Rifle"},
     {0x20, 0, "Ammo: TMP"}, {0x00, 0, "Ammo: Magnum"}, {0x1A, 0, "Ammo: Handcannon"},
-    {0x46, 0, "Ammo: Mine Thrower"},
+    {0x46, 0, "Ammo: Mine Thrower"}, {0x11, 0, "Ammo: Bowgun bolts"},
     {0x01, 1, "Hand Grenade"}, {0x02, 1, "Incendiary Grenade"}, {0x0E, 1, "Flash Grenade"},
     {0x05, 1, "First Aid Spray"}, {0x06, 1, "Green Herb"}, {0x19, 1, "Red Herb"},
 };
-enum { GIVE_N = sizeof(s_give) / sizeof(s_give[0]), IT_MONEY = 0, IT_LIFE, IT_CASE, IT_FIRST, IT_COUNT = IT_FIRST + GIVE_N };
+enum { GIVE_N = sizeof(s_give) / sizeof(s_give[0]), IT_MONEY = 0, IT_LIFE, IT_CASE, IT_FIRST };
 static int s_it, s_it_top;
 static char s_it_note[52];
+// The list is the current character's: a weapon is shown only when she or he has a file for it (Ada in Separate Ways:
+// Blacktail, Shotgun, Chicago Typewriter, Bowgun; in The Mercenaries and Assignment Ada her own ones), the bolts only
+// with the bowgun. Made again on every frame the page is drawn, the character can change between two of them.
+static u8 s_vis[GIVE_N];
+static int s_vis_n;
+#define IT_COUNT (IT_FIRST + s_vis_n)
+static void items_list()
+{
+    int type, max;
+    int bow = re4_item_check(0x10, &type, &max) == 1;
+
+    s_vis_n = 0;
+    for (int i = 0; i < GIVE_N; i++) {
+        if (s_give[i].id == 0x11 ? bow : re4_item_check(s_give[i].id, &type, &max) == 1) {
+            s_vis[s_vis_n++] = (u8) i;
+        }
+    }
+}
 
 static int items_allowed()
 {
@@ -279,6 +298,11 @@ static void item_page(unsigned trg)
         glue_panel(4, -1, line);
         return;
     }
+    items_list();
+    if (s_it >= IT_COUNT) {
+        s_it = 0;
+        s_it_top = 0;
+    }
     s_it = (s_it + (trg & 4 ? 1 : 0) - (trg & 8 ? 1 : 0) + IT_COUNT) % IT_COUNT;
     int dir = (trg & 2 ? 1 : 0) - (trg & 1 ? 1 : 0);
     int big = (trg & 0x20 ? 1 : 0) - (trg & 0x40 ? 1 : 0);   // R / L
@@ -316,7 +340,7 @@ static void item_page(unsigned trg)
             snprintf(s_it_note, sizeof s_it_note, "Case: already the largest");
         }
     } else if (s_it >= IT_FIRST && (trg & 0x100)) {
-        item_give(&s_give[s_it - IT_FIRST]);
+        item_give(&s_give[s_vis[s_it - IT_FIRST]]);
     }
     const int rows = VISIBLE - 1;
     s_it_top = s_it < s_it_top ? s_it : s_it >= s_it_top + rows ? s_it - rows + 1 : s_it_top;
@@ -335,7 +359,7 @@ static void item_page(unsigned trg)
         } else if (i == IT_CASE) {
             snprintf(t + 2, sizeof text[0] - 2, "Case          size %d of 4  (X enlarge)", SubScreenWk.board_size + 1);
         } else {
-            snprintf(t + 2, sizeof text[0] - 2, "%s", s_give[i - IT_FIRST].name);
+            snprintf(t + 2, sizeof text[0] - 2, "%s", s_give[s_vis[i - IT_FIRST]].name);
         }
         if (i == s_it) {
             sel = n;

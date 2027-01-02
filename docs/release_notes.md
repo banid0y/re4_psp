@@ -9,13 +9,20 @@ Separate Ways, work on The Mercenaries, a test menu and some fixes. Your saves o
 of the original) into the new one first: then only the new files are made, about 500 MB of movies, music and menus of Separate Ways. Then
 copy `build/psp/PSP` to the memory stick, over the old one.
 
+## 2 January, second build
+
+- **Test menu, item page:** the list is now the one of the character you play. Ada gets her own weapons (Punisher,
+  Blacktail, Shotgun, Semi-auto Rifle, TMP, Chicago Typewriter and the **Bowgun** with its bolts, both new in the list);
+  weapons a character cannot use are no longer shown.
+- **Ada's head** is now seen falling behind her when a chainsaw or a scythe takes it off (it only vanished).
+
 ## Fixed since the first build of this fork
 
 - **Separate Ways froze past the cable car** (r508, coming back with the key): the villagers' search for a ladder read
   another kind of area as one. Found on a PSP Go.
 - **Ada's shotgun** no longer repeats its pump motion for ever.
 - **Ada's ribbon** (Separate Ways dress) swings as on the PS2; it used to hang stiff through her back.
-- **Ada's head** comes off whole when a chainsaw kills her.
+- **Ada's head** comes off whole when a chainsaw kills her (a piece of it stayed).
 - When the game hangs, log.txt now says where (the call chain, and ten seconds of samples with samp.prx beside the game).
 
 Only the program changed: move your `build` folder into the new zip and run `build.sh` again, it takes a minute.

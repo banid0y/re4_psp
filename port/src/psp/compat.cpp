@@ -112,6 +112,7 @@ extern "C" unsigned re4_test_walk(unsigned read_no)
 }
 // "<read no> ROOM 101 x y z rot" in input.txt (room tour): the door jump the room scripts use
 #include "sce_at.h"
+#include "obj01.h"
 #include "sce_sys.h"
 #include "game.h"
 extern "C" void *malloc(__SIZE_TYPE__);
@@ -392,6 +393,17 @@ extern "C" void re4_test_head()
     PlArc *arc = pG->pPlayer;
     glue_log("test: setHead(0), archive 0xB at %x, 0xC at %x\n", (unsigned) arc->ofs[0xB], (unsigned) arc->ofs[0xC]);
     pPL->setHead(0);
+    {   // the loose head, thrown as em10PlHeadLost throws it (without the blood)
+        Vec v = {0.0f, pG->pl_type == 2 ? 84.0f : 68.0f, pG->pl_type == 2 ? 0.0f : 28.0f}, ofs = {0.0f, 50.0f, -25.0f};
+        void *tpl = pG->pl_type == 2 && arc->ofs[0xD] ? PL_ARC_PTR(arc, 0xD) : PL_ARC_PTR(arc, 7);
+        PSMTXMultVec(pPL->getPartsPtr(3)->mat, &v, &v);
+        PSMTXMultVecSR(pPL->mat, &ofs, &ofs);
+        cObj *o = SetObj01(PL_ARC_PTR(arc, 0xC), tpl, &v, &pPL->ang, &ofs, 10.0f, 150.0f, 1000, 0x11);
+        if (o) {
+            o->LightInfo.EnableMask = 1;
+        }
+        glue_log("test: head object %p, texture entry 0xD at %x\n", (void *) o, (unsigned) arc->ofs[0xD]);
+    }
     {   // and the ladder search of the enemies, over this room's areas (the r508 freeze of 2027-01-01)
         SCE_AT_DATA *w = sceAtSetOtStart();
         while ((w = sceAtGetOtAddr(w)) != 0) {
